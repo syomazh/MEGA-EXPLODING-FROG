@@ -2237,8 +2237,21 @@
         }
     });
 
-    // Also poll every 1 second as a safety net
-    setInterval(applySettingsFromStorage, 1000);
+    /** Runs job every second while this tab is on screen, and at once when it comes back. Returns how to stop. */
+    function whileVisible(job) {
+        let timer = null;
+        function follow() {
+            clearInterval(timer);
+            timer = document.hidden ? null : setInterval(job, 1000);
+        }
+        const onChange = () => { follow(); if (!document.hidden) job(); };
+        document.addEventListener('visibilitychange', onChange);
+        follow();
+        return () => { clearInterval(timer); document.removeEventListener('visibilitychange', onChange); };
+    }
+
+    // Also poll every 1 second as a safety net. Not in hidden tabs: with many open, that adds up.
+    whileVisible(applySettingsFromStorage);
 
     // Some posts are only recognisable by their visible label, which CSS can't match.
     // Tag them with a data attribute so plain CSS options (selectors.js) can hide them;
@@ -2424,9 +2437,9 @@
         }
     });
 
-    // For timers.js, which runs next.
+    // For screen.js, timers.js and lockins-page.js, which run next.
     globalThis.focusPage = {
-        site: currentSiteIdentifier, createStyleElement, getUiLayer, releaseUiLayerIfEmpty,
+        site: currentSiteIdentifier, createStyleElement, getUiLayer, releaseUiLayerIfEmpty, whileVisible,
         isDark: () => currentTheme === 'dark',
     };
 

@@ -13,9 +13,27 @@ A horse that puts blinkers on distracting websites. A browser extension for Fire
 | **Trot elsewhere** | Sends you to another page instead |
 | **Back to the stable** | Blocks the whole site after so many minutes a day |
 | **The clock beside any item** | Hides just that item after so many minutes a day |
+| **The calendar icon** | Locks in: blocks a set of sites, or all but some, for a while. Start one now, or put it in Google Calendar |
 | **The padlock** | Locks the stable, so undoing any of this takes a wait |
 
-It sends nothing anywhere. Your settings, and today's minutes on sites with a timer, stay in your browser.
+Your settings, and today's minutes on sites with a timer, stay in your browser. The only thing it ever contacts is Google Calendar, to read yours, and only if you connect it.
+
+## Lock in from Google Calendar
+
+1. On a computer, open [Google Calendar's settings](https://calendar.google.com/calendar/u/0/r/settings), click your calendar on the left, and under **Integrate calendar** copy the **Secret address in iCal format**. Anyone with this address can read your calendar, so don't share it.
+2. Click the calendar icon in the popup, paste it and click **Connect**.
+3. For your phone, click **Add a device** there, scan the code, and paste the text into the same box on the phone.
+
+Then any event with "lock in" in its title blocks sites on every device you set up:
+
+| Event title | What it blocks |
+| --- | --- |
+| Lock in | What your first mode says |
+| Lock in: Everything | What the mode called Everything says |
+| Lock in only: reddit, youtube | Just those |
+| Lock in except: docs.google.com | All but that |
+
+While a page is on screen, it looks for changes about every half a minute (a minute on a phone), and otherwise every five minutes. Deleting or shortening the event cancels or shortens the lock-in, even while it is running; a blocked page notices within about half a minute. A lock-in started from the popup can't be stopped early. It works on websites in the browser, not on phone apps.
 
 ## Try it
 

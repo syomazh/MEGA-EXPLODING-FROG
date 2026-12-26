@@ -589,3 +589,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (!isBlockedPageUrl(url) && !isBlocked(url)) maybeSendUsagePing();
   }
 });
+
+// Firefox loads these from the manifest's list; Chrome only knows this one file.
+if (typeof importScripts === "function") importScripts("lockins.js", "lockins-background.js");
