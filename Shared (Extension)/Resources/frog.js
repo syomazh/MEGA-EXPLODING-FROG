@@ -50,7 +50,7 @@
         if (shape < 2.2) return any(['nuke-wide', 'boom-fireball', 'boom-supernova', 'boom-mushroom']);
         return any(['boom-fireball', 'boom-supernova']);
     }
-    const bombFor = () => (Math.random() < TNT ? 'tnt' : any(['round', 'little-boy', 'cutaway']));
+    const bombFor = tnt => (Math.random() < tnt ? 'tnt' : any(['round', 'little-boy', 'cutaway']));
 
     // --- Drawing ---
 
@@ -81,7 +81,7 @@
      * One frog, one bomb, one explosion in `layer`, around `box`. Calls `gone`
      * when it is covered, or at once if it can't be shown, and `after` at the end.
      */
-    async function show(layer, box, boomName, gone, after = () => {}) {
+    async function show(layer, box, boomName, gone, after = () => {}, tnt = TNT) {
         let over = false;
         const end = () => {
             if (over) return;
@@ -94,7 +94,7 @@
         if (document.hidden) return end();
         running.add(end);
         try {
-            const bombName = bombFor();
+            const bombName = bombFor(tnt);
             const [walk, bombPicture, spark] = await Promise.all([picture('frog-walk'), picture(`bomb-${bombName}`),
                 bombName === 'round' ? picture('bomb-round-spark') : bombName === 'tnt' ? picture('bomb-tnt') : null]);
 
@@ -203,6 +203,44 @@
     let waiting = []; // { el, box, let go }
     let frogs = 0;
 
+    /** Sends one frog to an element. Calls `release` once, when it is covered, and `after` when it is all over. */
+    function attack(el, box, later, release, after, tnt) {
+        let done = false;
+        const gone = () => {
+            if (done) return;
+            done = true;
+            clearTimeout(limit);
+            release();
+        };
+        const limit = setTimeout(gone, LONGEST);
+        const host = document.createElement('div');
+        host.className = 'focus-frog';
+        const fixed = { position: 'fixed', inset: '0', display: 'block', margin: '0', padding: '0', 'z-index': '2147483647', 'pointer-events': 'none' };
+        Object.entries(fixed).forEach(([k, v]) => host.style.setProperty(k, v, 'important'));
+        const layer = document.createElement('div');
+        host.attachShadow({ mode: 'closed' }).append(layer);
+        (page.getUiLayer() || document.body).append(host);
+
+        // Stay with the part while the page scrolls.
+        const start = el.getBoundingClientRect();
+        let [dx, dy, scrolled] = [0, 0, scrollY];
+        const follow = () => {
+            if (!host.isConnected) return;
+            if (!done) {
+                const now = el.getBoundingClientRect();
+                [dx, dy, scrolled] = [now.left - start.left, now.top - start.top, scrollY];
+            }
+            layer.style.transform = `translate(${dx}px, ${dy + (done ? scrolled - scrollY : 0)}px)`;
+            requestAnimationFrame(follow);
+        };
+        requestAnimationFrame(follow);
+        wait(later).then(() => show(layer, box, boomFor(box), gone, () => {
+            host.remove();
+            page.releaseUiLayerIfEmpty();
+            after();
+        }, tnt));
+    }
+
     function sendFrogs() {
         const all = waiting;
         waiting = [];
@@ -212,41 +250,8 @@
         const rest = all.filter(a => !chosen.some(c => c.el.contains(a.el)));
         chosen.forEach((target, i) => {
             const mine = all.filter(a => target.el.contains(a.el));
-            let done = false;
-            const gone = () => {
-                if (done) return;
-                done = true;
-                clearTimeout(limit);
-                mine.concat(rest.splice(0)).forEach(a => a.release());
-            };
-            const limit = setTimeout(gone, LONGEST);
             frogs++;
-            const host = document.createElement('div');
-            host.className = 'focus-frog';
-            const fixed = { position: 'fixed', inset: '0', display: 'block', margin: '0', padding: '0', 'z-index': '2147483647', 'pointer-events': 'none' };
-            Object.entries(fixed).forEach(([k, v]) => host.style.setProperty(k, v, 'important'));
-            const layer = document.createElement('div');
-            host.attachShadow({ mode: 'closed' }).append(layer);
-            (page.getUiLayer() || document.body).append(host);
-
-            // Stay with the part while the page scrolls.
-            const start = target.el.getBoundingClientRect();
-            let [dx, dy, scrolled] = [0, 0, scrollY];
-            const follow = () => {
-                if (!host.isConnected) return;
-                if (!done) {
-                    const now = target.el.getBoundingClientRect();
-                    [dx, dy, scrolled] = [now.left - start.left, now.top - start.top, scrollY];
-                }
-                layer.style.transform = `translate(${dx}px, ${dy + (done ? scrolled - scrollY : 0)}px)`;
-                requestAnimationFrame(follow);
-            };
-            requestAnimationFrame(follow);
-            wait(i * 250).then(() => show(layer, target.box, boomFor(target.box), gone, () => {
-                frogs--;
-                host.remove();
-                page.releaseUiLayerIfEmpty();
-            }));
+            attack(target.el, target.box, i * 250, () => mine.concat(rest.splice(0)).forEach(a => a.release()), () => { frogs--; });
         });
         if (!chosen.length) rest.forEach(a => a.release());
     }
@@ -261,6 +266,14 @@
             // Several parts may be due at the same moment.
             if (!waiting.length) setTimeout(sendFrogs, 30);
             waiting.push(...here);
+        },
+
+        /** For fun mode, which was asked for, so no settings apply. False when the element isn't on screen. */
+        send(el, gone, after, tnt) {
+            const box = onScreen(el);
+            if (!box) return false;
+            attack(el, box, 0, gone, after, tnt);
+            return true;
         },
 
         /** Plays over the whole window, inside `root`. False when it won't; otherwise calls `gone` when the page is covered. */
