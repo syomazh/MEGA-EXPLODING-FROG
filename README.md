@@ -59,7 +59,7 @@ A mode doesn't have to block a whole site. Click a site in it to choose:
 
 The minutes are the time you spend on that site during that one lock-in. The next one starts again from zero, and your daily timers go on as usual. Changes to a mode are saved as you make them and count at once, even for an event that has already started. Only a lock-in started from the popup stays as it was.
 
-Each check downloads the whole calendar, so **How often to check**, under Google Calendar in the same panel, lets you choose for each device:
+Each check downloads the whole calendar, so **Check the calendar**, in the popup's settings, lets you choose how often, for each device:
 
 | | When it checks |
 | --- | --- |

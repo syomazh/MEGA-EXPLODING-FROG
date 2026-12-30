@@ -7,8 +7,6 @@ document.addEventListener('DOMContentLoaded', function () {
     const TEXT = {
         title: 'Lock in',
         now: (name, until) => `${name} until ${until}`,
-        lineNow: until => `Locked in until ${until}`,
-        lineSoon: start => `Lock-in starts at ${start}`,
         start: 'Start',
         sure: until => `Lock in until ${until}`,
         noWayBack: 'Once it starts, it can’t be stopped early.',
@@ -41,7 +39,7 @@ document.addEventListener('DOMContentLoaded', function () {
         connect: 'Connect',
         connecting: 'Connecting…',
         checked: ago => `Connected, checked ${ago}`,
-        pace: 'How often to check',
+        pace: 'Check the calendar',
         paces: {
             quick: ['Quick', 'Notices a change within about 30 seconds. Uses the most data.'],
             balanced: ['Balanced', 'Checks when you open or switch to a page, and every 5 minutes.'],
@@ -61,7 +59,6 @@ document.addEventListener('DOMContentLoaded', function () {
     const SETTINGS_URL = 'https://calendar.google.com/calendar/u/0/r/settings';
     const SETUP = 'setup1'; // what the text from another device started with before share-popup.js
     const LENGTHS = [[30, '30 min'], [60, '1 hour'], [90, '1½ hours'], [120, '2 hours'], [180, '3 hours'], [240, '4 hours']];
-    const LINE_BEFORE = 6 * 3600000;
     const MINUTES = [1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120];
 
     // The parts of a site that show first when choosing what to hide; the rest are behind "Show all".
@@ -118,7 +115,7 @@ document.addEventListener('DOMContentLoaded', function () {
     function currentPart(now) {
         const current = once(LockIns.under(plan.list, now));
         if (!current.length) return null;
-        return h('div', { className: 'lockin-now', role: 'status' }, current.map(e => h('p', {}, h('strong', {}, TEXT.now(e.name, LockIns.until(e.end, now))), h('span', { className: 'lockin-quiet' }, summary(e)))));
+        return h('div', { className: 'lockin-now', role: 'status' }, current.map(e => h('p', {}, h('strong', {}, TEXT.now(LockIns.called(e), LockIns.until(e.end, now))), h('span', { className: 'lockin-quiet' }, summary(e)))));
     }
 
     function startPart() {
@@ -159,7 +156,7 @@ document.addEventListener('DOMContentLoaded', function () {
             heading(TEXT.coming, link(TEXT.plan, () => visit(eventUrl('Lock in', hour, hour + 3600000)))),
             list.length ? h('ul', { className: 'lockin-list' }, list.map(e => h('li', {},
                 h('span', {}, `${when(e, now)}`),
-                h('span', { className: 'lockin-quiet' }, e.name)))) : h('p', { className: 'lockin-quiet' }, TEXT.nothing));
+                h('span', { className: 'lockin-quiet' }, LockIns.called(e))))) : h('p', { className: 'lockin-quiet' }, TEXT.nothing));
     }
     function when(e, now) {
         const day = LockIns.day(e.start, now);
@@ -455,7 +452,6 @@ document.addEventListener('DOMContentLoaded', function () {
             heading(TEXT.calendar),
             h('p', { className: 'lockin-quiet' }, TEXT.checked(ago)),
             calendar.error && h('p', { className: 'lockin-problem' }, TEXT.errors[calendar.error]),
-            pacePart(),
             h('p', { className: 'lockin-links' },
                 calendar.error === 'permission' ? link('Allow', () => { ask(); }) : link('Check now', () => send({ type: 'lockinCheck' })),
                 link(TEXT.phone, () => { sharing = !sharing; draw(); }, { 'aria-expanded': String(sharing) }),
@@ -463,16 +459,18 @@ document.addEventListener('DOMContentLoaded', function () {
             sharing && SettingsShare.copyPart());
     }
 
-    function pacePart() {
-        const says = () => TEXT.paces[pace][1] + (calendar.size ? TEXT.size(Math.max(0.1, calendar.size / 1e6).toFixed(1)) : '');
-        const note = h('p', { className: 'lockin-quiet' }, says());
-        const choice = h('select', { className: 'shadcn-input', onchange: () => {
-            pace = choice.value;
-            note.textContent = says();
-            chrome.storage.local.set({ lockinPace: pace });
-        } }, Object.entries(TEXT.paces).map(([value, [name]]) => h('option', { value }, name)));
-        choice.value = pace;
-        return h('div', { className: 'lockin-pace' }, h('label', {}, h('span', {}, TEXT.pace), choice), note);
+    /** How often to look at the calendar: a row in the settings, there whether or not one is connected. */
+    const paceRow = document.getElementById('calendar-pace');
+    const paceNote = h('p', { className: 'lockin-quiet' });
+    const paceChoice = h('select', { id: 'calendarPace', className: 'shadcn-input', onchange: () => {
+        pace = paceChoice.value;
+        drawPace();
+        chrome.storage.local.set({ lockinPace: pace });
+    } }, Object.entries(TEXT.paces).map(([value, [name]]) => h('option', { value }, name)));
+    if (paceRow) paceRow.append(h('label', { className: 'settings-row-label', htmlFor: 'calendarPace' }, TEXT.pace), h('div', { className: 'settings-row-control' }, paceChoice), paceNote);
+    function drawPace() {
+        paceChoice.value = pace;
+        paceNote.textContent = TEXT.paces[pace][1] + (calendar.size ? TEXT.size(Math.max(0.1, calendar.size / 1e6).toFixed(1)) : '');
     }
 
     // Must run straight from the click, or the browser refuses to ask.
@@ -510,6 +508,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function draw() {
         line();
+        drawPace();
         if (!panel) return;
         const now = Date.now();
         const scroll = panel.querySelector('.settings-modal-scroll');
@@ -523,7 +522,7 @@ document.addEventListener('DOMContentLoaded', function () {
     /** For changes from elsewhere: not while something is being typed. */
     function drawUnlessBusy() {
         const busy = panel && (editing || panel.querySelector('.share-paste, .lockin-share') || (document.activeElement && document.activeElement.matches('.lockin-panel input, .lockin-panel select')));
-        if (busy) line();
+        if (busy) { line(); drawPace(); }
         else draw();
     }
 
@@ -563,9 +562,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const header = document.querySelector('.popup-sticky-header');
         const now = Date.now();
         const [current] = LockIns.under(plan.list, now);
-        const [next] = LockIns.ahead(plan.list, now);
-        const text = current ? TEXT.lineNow(LockIns.until(current.end, now))
-            : next && next.start - now < LINE_BEFORE ? TEXT.lineSoon(LockIns.until(next.start, now)) : '';
+        const text = LockIns.line(plan.list, now);
         if (button) button.classList.toggle('is-on', !!current);
         if (!text || !header) {
             if (lineEl) lineEl.remove();

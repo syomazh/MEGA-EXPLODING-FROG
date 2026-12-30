@@ -160,7 +160,7 @@ document.addEventListener('DOMContentLoaded', function () {
         input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); commit(); } });
         actions.append(done);
 
-        el.append(line, ...(isSite ? [action.el] : []), note, ...(isSite ? [showLeftSwitch()] : []), actions);
+        el.append(line, ...(isSite ? [action.el] : []), note, actions);
         place(el);
         if (action) action.follow(true);
         editor = { button, el, describe };
@@ -233,19 +233,19 @@ document.addEventListener('DOMContentLoaded', function () {
         };
     }
 
-    /** Counts at once, with or without a limit here: a lock-in can block the site too. */
+    /** Right under Time limit. It counts with or without a limit here: a lock-in can block the site too. */
+    let leftBox = null;
     function showLeftSwitch() {
         const label = document.createElement('label');
         label.className = 'timer-show-left';
-        const box = document.createElement('input');
-        box.type = 'checkbox';
-        box.checked = showLeft;
-        box.addEventListener('change', () => {
-            showLeft = box.checked;
+        leftBox = document.createElement('input');
+        leftBox.type = 'checkbox';
+        leftBox.addEventListener('change', () => {
+            showLeft = leftBox.checked;
             if (showLeft) chrome.storage.sync.set({ [`${site}ShowTimeLeft`]: true });
             else chrome.storage.sync.remove(`${site}ShowTimeLeft`);
         });
-        label.append(box, TEXT.showLeft);
+        label.append(leftBox, TEXT.showLeft);
         return label;
     }
 
@@ -340,7 +340,7 @@ document.addEventListener('DOMContentLoaded', function () {
             openEditor(['site'], siteCard, el => panels.append(el));
         });
         grid.addEventListener('click', e => { if (!siteCard.contains(e.target)) closeEditor(); });
-        grid.append(siteCard);
+        grid.append(siteCard, showLeftSwitch());
     }
 
     function refresh() {
@@ -354,6 +354,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const text = stateText(['site']);
             siteCard.classList.toggle('is-on', !!text);
             siteCard.querySelector('.feature-card-state').textContent = text || 'Off';
+            leftBox.checked = showLeft;
         }
         if (editor) editor.describe();
     }

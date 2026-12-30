@@ -415,6 +415,12 @@ globalThis.LockIns = (function () {
 
     // --- Words ---
 
+    /** What to call a lock-in: its event's own name, or its mode's when it was started from the popup. */
+    function called({ title, name }) {
+        const words = (title || '').trim() || name;
+        return words.length > 40 ? `${words.slice(0, 39).trimEnd()}…` : words;
+    }
+
     const clock = ms => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     function day(ms, now) {
         const days = Math.round((new Date(ms).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / DAY);
@@ -425,5 +431,14 @@ globalThis.LockIns = (function () {
     /** "18:00", or "18:00 tomorrow"; midnight tonight still counts as today. */
     const until = (ms, now) => (day(ms - 1, now) === 'today' ? clock(ms) : `${clock(ms)} ${day(ms, now)}`);
 
-    return { DEFAULT_MODES, PACES, readPace, readCalendar, readSite, readSites, readModes, readLimits, readAddress, siteOfAddress, cleanModes, readEvents, eventsOf, nameKey, rulesOf, modeFor, makePlan, startedHere, covers, ruleFor, useKey, under, ahead, clock, day, until };
+    const LINE_BEFORE = 6 * 3600000;
+    /** The line in the popup: the lock-in that is on, or one that is close. '' when there is neither. */
+    function line(list, now) {
+        const [current] = under(list, now);
+        const [next] = ahead(list, now);
+        if (current) return `${called(current)} until ${until(current.end, now)}`;
+        return next && next.start - now < LINE_BEFORE ? `${called(next)} starts at ${until(next.start, now)}` : '';
+    }
+
+    return { DEFAULT_MODES, PACES, readPace, readCalendar, readSite, readSites, readModes, readLimits, readAddress, siteOfAddress, cleanModes, readEvents, eventsOf, nameKey, rulesOf, modeFor, makePlan, startedHere, covers, ruleFor, useKey, under, ahead, called, clock, day, until, line };
 })();

@@ -217,6 +217,13 @@
     const UI_LAYER_ID = 'redd-focus-ui-layer';
     let uiLayer = null;
 
+    // When the extension restarts, Firefox runs a new copy of these scripts on the pages that are
+    // open and switches the old one off. What the old one was showing stays, and nothing in it
+    // works any more: a second time-left sign with a dead ×, or a block screen for good.
+    document.querySelectorAll(`#${UI_LAYER_ID}, #focus-time-left, #focus-timer-block, #focus-timer-note, .focus-frog`).forEach(el => el.remove());
+    const oldBlockStyle = document.getElementById('siteTimer'); // keeps a blocked page from scrolling (screen.js)
+    if (oldBlockStyle) oldBlockStyle.remove();
+
     function getUiLayer() {
         if (!SUPPORTS_TOP_LAYER) return null;
         if (!uiLayer) {

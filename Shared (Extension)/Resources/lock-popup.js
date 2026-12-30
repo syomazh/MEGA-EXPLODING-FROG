@@ -110,11 +110,23 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // --- Unlocking ---
 
+    // "Banana until 11:00 PM", as in the rest of the popup (lockins-popup.js)
+    const lockinLine = h('p', { className: 'unlock-lockin', hidden: true });
+    let plan = [];
+    function drawLockin() {
+        lockinLine.textContent = LockIns.line(plan, Date.now());
+        lockinLine.hidden = !lockinLine.textContent;
+    }
+    const readPlan = stored => { plan = (stored && stored.list) || []; drawLockin(); };
+    chrome.storage.local.get('lockinPlan').then(({ lockinPlan }) => readPlan(lockinPlan));
+    chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes.lockinPlan) readPlan(changes.lockinPlan.newValue); });
+    setInterval(drawLockin, 20000);
+
     /** Everything else in the popup makes way for this. `onleave` stops what is going on in it. */
     function screen(title, content, onleave) {
         if (leave) leave();
         const heading = h('h3', { className: 'unlock-title' }, title);
-        const el = h('div', { className: 'unlock-screen' }, heading, content);
+        const el = h('div', { className: 'unlock-screen' }, heading, lockinLine, content);
         document.body.classList.add('is-unlocking');
         document.body.append(el);
         leave = () => {

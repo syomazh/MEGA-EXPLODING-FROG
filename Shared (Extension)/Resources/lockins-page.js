@@ -119,7 +119,7 @@
         const was = page.screen.has('lockin');
         page.screen.set('lockin', current ? {
             title: TEXT.title,
-            body: current.rule.after ? TEXT.bodyAfter(current.rule.after, until, site) : TEXT.body(current.name, until, site),
+            body: current.rule.after ? TEXT.bodyAfter(current.rule.after, until, site) : TEXT.body(LockIns.called(current), until, site),
             caption: TEXT.caption,
             to: current.rule.to,
         } : null);
@@ -128,7 +128,9 @@
         page.showLeft('lockin', current ? [] : limits(on.filter(isTimed)));
         const next = LockIns.ahead(mine, now).find(e => e.rule.after === 0);
         const ends = on.filter(e => e.rule.after > 0).map(e => e.rule.after * 60 - usedSeconds(e));
-        if (next && next.start - now <= SIGN_AT * 60000) ends.push((next.start - now) / 1000);
+        // Those still to come: when they start, or once the minutes they allow are used up.
+        LockIns.ahead(mine, now).filter(e => !e.rule.hide && e.start + e.rule.after * 60000 < e.end)
+            .map(e => (e.start - now) / 1000 + e.rule.after * 60).filter(seconds => seconds <= SIGN_AT * 60).forEach(seconds => ends.push(seconds));
         page.timeLeft.set('lockin', ends.length ? Math.min(...ends) : null);
         // Another page may have asked just before, so settle for a look that is nearly as fresh.
         const every = current ? pace.blocked : pace.stay;
