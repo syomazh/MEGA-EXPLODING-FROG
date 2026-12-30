@@ -828,6 +828,19 @@ button[id$="AddElementButton"].active:hover {
     width: 100%;
 }
 
+.lockin-pace label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 4px 0;
+}
+
+.lockin-pace .shadcn-input {
+    width: auto;
+    padding-right: 26px;
+}
+
 .lockin-events {
     display: grid;
     gap: 2px;
@@ -1303,9 +1316,8 @@ button[id$="AddElementButton"].active:hover {
     color: var(--t-heading);
 }
 
-/* The drawing is black line art */
-.dark-mode #delay-content img {
-    filter: invert(1);
+#delay-picture {
+    margin: 40px 0;
 }
 
 .delay-time-wrapper {

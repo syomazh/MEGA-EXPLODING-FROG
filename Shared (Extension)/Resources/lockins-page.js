@@ -18,11 +18,7 @@
         soon: (site, minutes) => `Lock-in blocks ${site} in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`,
     };
     const NOTE_AT = 5; // minutes before
-    // Seconds between looks at the calendar while this page is on screen; fewer on a phone, for its data.
-    const ASK_EVERY = window.matchMedia('(hover: none)').matches ? 60 : 30;
-    const ASK_EVERY_BLOCKED = 30;
-    // A look is skipped if there was one this many seconds ago.
-    const GAP = { soon: 3, back: 10, usual: 20 };
+    const JUST_NOW = 3; // seconds: a look this recent is as good as a new one
     const SAVE_EVERY = 5; // seconds
     const site = location.hostname.replace(/^www\./, '');
     const hider = page.hider('Lockin');
@@ -31,6 +27,7 @@
     let mine = [];      // the ones that do something here, each with its `rule`
     let noted = null;   // the start that was announced here
     let asked = 0;      // when this page last asked for a fresh look
+    let pace = LockIns.PACES[LockIns.readPace()];
 
     const alive = () => { try { return !!chrome.runtime.id; } catch (e) { return false; } };
 
@@ -127,7 +124,9 @@
         // Something just ran out: save now, so a reload agrees.
         if (hide(on) || (current && !was)) saveUses();
         page.showLeft('lockin', current ? [] : limits(on.filter(isTimed)));
-        if (now - asked >= (current ? ASK_EVERY_BLOCKED : ASK_EVERY) * 1000) visit(GAP.usual);
+        // Another page may have asked just before, so settle for a look that is nearly as fresh.
+        const every = current ? pace.blocked : pace.stay;
+        if (now - asked >= every * 1000) visit(every * 0.7);
         if (current || document.visibilityState !== 'visible') return;
         const next = LockIns.ahead(mine, now).find(e => e.rule.after === 0);
         if (next && next.start !== noted && next.start - now <= NOTE_AT * 60000) {
@@ -158,16 +157,27 @@
     function ask(gap) {
         if (!plan.checkedAt || !alive()) return;
         asked = Date.now();
+        const since = asked - plan.checkedAt;
+        if (since >= 0 && since < gap * 1000) return; // no need to wake the background for that
         chrome.runtime.sendMessage({ type: 'lockinVisit', gap }, () => { void chrome.runtime.lastError; });
     }
     const visit = gap => { if (document.visibilityState === 'visible') ask(gap); };
 
-    chrome.storage.local.get('lockinPlan', result => { follow(result.lockinPlan); visit(page.screen.has('lockin') ? GAP.soon : GAP.usual); });
+    // Someone who comes to a blocked page may just have deleted the event.
+    const visitNow = () => visit(page.screen.has('lockin') ? Math.min(pace.open, pace.blocked) / 3 : pace.open);
+
+    chrome.storage.local.get(['lockinPlan', 'lockinPace'], result => {
+        pace = LockIns.PACES[LockIns.readPace(result.lockinPace)];
+        asked = Date.now();
+        follow(result.lockinPlan);
+        visitNow();
+    });
     chrome.storage.sync.get(PICKS_KEY, result => { picks = result[PICKS_KEY] || []; });
     chrome.storage.onChanged.addListener((changes, area) => {
         if (area === 'sync' && changes[PICKS_KEY]) picks = changes[PICKS_KEY].newValue || [];
         if (area !== 'local') return;
         uses.forEach((use, key) => { if (use.saved && changes[key] && changes[key].newValue) use.saved = changes[key].newValue; });
+        if (changes.lockinPace) pace = LockIns.PACES[LockIns.readPace(changes.lockinPace.newValue)];
         if (changes.lockinPlan) follow(changes.lockinPlan.newValue);
     });
     document.addEventListener('visibilitychange', () => {
@@ -176,10 +186,10 @@
             lastTick = Date.now(); // the time away doesn't count
             // Firefox on a phone sleeps in the background, so what was planned meanwhile is news.
             apply();
-            visit(page.screen.has('lockin') ? GAP.soon : GAP.back);
+            visitNow();
         } else {
             saveUses();
-            if (location.hostname === 'calendar.google.com') ask(GAP.soon); // perhaps something was just added or deleted
+            if (location.hostname === 'calendar.google.com') ask(JUST_NOW); // perhaps something was just added or deleted
         }
     });
     document.addEventListener('DOMContentLoaded', apply);

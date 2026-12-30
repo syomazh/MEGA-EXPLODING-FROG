@@ -1298,8 +1298,8 @@
             title.style.fontWeight = '700';
             const body = document.createElement('div');
             body.textContent = onPage === 1
-                ? 'Open Mega Exploding Frog to rename it or bring it back.'
-                : 'Open Mega Exploding Frog to rename them or bring them back.';
+                ? 'Open MEGA EXPLODING FROG to rename it or bring it back.'
+                : 'Open MEGA EXPLODING FROG to rename them or bring them back.';
             body.style.opacity = '0.85';
             // A click anywhere closes the note; the × only shows that it can.
             const text = document.createElement('div');
@@ -1679,12 +1679,12 @@
                 white-space: pre-wrap !important;
                 overflow-wrap: break-word !important;
             }
-            /* A captioned picture: the drawing, with the seconds left under it */
+            /* A captioned picture: the frog, with the seconds left under it */
             #${ACCESS_DELAY_OVERLAY_ID} .redd-focus-access-delay-figure {
                 flex: none !important;
                 align-self: center !important;
                 box-sizing: border-box !important;
-                width: min(100%, 260px) !important;
+                width: min(100%, 420px) !important;
                 margin: 0 !important;
                 padding: 4px !important;
                 border: 1px solid #c8ccd1 !important;
@@ -1695,13 +1695,6 @@
                 border: 1px solid #c8ccd1 !important;
                 background: #ffffff !important;
                 text-align: center !important;
-            }
-            #${ACCESS_DELAY_OVERLAY_ID} img {
-                display: inline-block !important;
-                width: 140px !important;
-                height: auto !important;
-                margin: 0 !important;
-                animation: redd-focus-access-breathe 6s ease-in-out infinite;
             }
             #${ACCESS_DELAY_OVERLAY_ID} .redd-focus-access-delay-time {
                 margin: 0 !important;
@@ -1725,16 +1718,8 @@
                 border-color: #54595d !important;
                 background: #101418 !important;
             }
-            /* The drawing is black line art */
-            #${ACCESS_DELAY_OVERLAY_ID}.dark img {
-                filter: invert(1) !important;
-            }
             #${ACCESS_DELAY_OVERLAY_ID}.dark .redd-focus-access-delay-time {
                 color: ${REDD.dark.text} !important;
-            }
-            @keyframes redd-focus-access-breathe {
-                0%, 100% { transform: scale(1); }
-                50% { transform: scale(1.1); }
             }
         `);
     }
@@ -1777,18 +1762,13 @@
                 messageEl.textContent = delayMessage;
                 overlay.appendChild(messageEl);
 
-                const img = document.createElement('img');
-                img.src = chrome.runtime.getURL('images/mascot.svg');
-                img.alt = '';
-                img.setAttribute('aria-hidden', 'true');
-
                 const timeEl = document.createElement('p');
                 timeEl.className = 'redd-focus-access-delay-time';
                 timeEl.textContent = String(countdownSeconds);
 
                 const picture = document.createElement('div');
                 picture.className = 'redd-focus-access-delay-picture';
-                picture.appendChild(img);
+                picture.appendChild(laserFrog(385));
                 const figure = document.createElement('div');
                 figure.className = 'redd-focus-access-delay-figure';
                 figure.append(picture, timeEl);
@@ -2040,6 +2020,20 @@
     let lastAppliedSettings = {};
     let lastAppliedCustomElements = {};
 
+    // What storage.sync holds, kept up to date below, so that looking every second costs nothing.
+    let known = null;
+    function readSettings(key, done) {
+        if (known) return done(known);
+        chrome.storage.sync.get(null, all => {
+            if (chrome.runtime.lastError || !all) return;
+            known = all;
+            done(all);
+        });
+    }
+    // A page kept for the back button hears of no changes, so start over when one is come back to.
+    window.addEventListener('pageshow', () => { known = null; });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) known = null; });
+
     function applySettingsFromStorage() {
         if (!chrome.runtime?.id) // don't run if disconnected
             return;
@@ -2048,7 +2042,7 @@
 
         if (currentPlatform) {
             const platformStatusKey = `${currentPlatform}Status`;
-            chrome.storage.sync.get(platformStatusKey, function (platformResult) {
+            readSettings(platformStatusKey, function (platformResult) {
                 let platformIsOn = platformResult[platformStatusKey] !== false;
                 if (Object.prototype.hasOwnProperty.call(sessionOverrides, platformStatusKey)) {
                     platformIsOn = sessionOverrides[platformStatusKey] !== false;
@@ -2065,7 +2059,7 @@
 
                         // For multi-state elements, we need to get the actual stored value
                         if (platformIsOn && item === "youtubeThumbnails") {
-                            chrome.storage.sync.get(itemStatusKey, function (itemResult) {
+                            readSettings(itemStatusKey, function (itemResult) {
                                 let statusValue = itemResult[itemStatusKey];
                                 if (Object.prototype.hasOwnProperty.call(sessionOverrides, itemStatusKey)) {
                                     statusValue = sessionOverrides[itemStatusKey];
@@ -2092,7 +2086,7 @@
                                     lastAppliedSettings[item] = "platformDisabled";
                                 } else {
                                     // Platform is enabled, check individual element status
-                                    chrome.storage.sync.get(itemStatusKey, function (itemResult) {
+                                    readSettings(itemStatusKey, function (itemResult) {
                                         let statusValue = itemResult[itemStatusKey];
                                         if (Object.prototype.hasOwnProperty.call(sessionOverrides, itemStatusKey)) {
                                             statusValue = sessionOverrides[itemStatusKey];
@@ -2163,7 +2157,7 @@
         // Also check for custom element changes
         if (currentSiteIdentifier) {
             const customStorageKey = `${currentSiteIdentifier}CustomHiddenElements`;
-            chrome.storage.sync.get(customStorageKey, function (result) {
+            readSettings(customStorageKey, function (result) {
                 let customSelectors = result[customStorageKey] || [];
                 if (!Array.isArray(customSelectors)) customSelectors = [];
                 // Merge session-only selectors for this page
@@ -2179,7 +2173,7 @@
 
             // Check grayscale setting
             const grayscaleStatusKey = `${currentSiteIdentifier}GrayscaleStatus`;
-            chrome.storage.sync.get(grayscaleStatusKey, function (result) {
+            readSettings(grayscaleStatusKey, function (result) {
                 let grayscaleEnabled = result[grayscaleStatusKey] === true;
                 if (Object.prototype.hasOwnProperty.call(sessionOverrides, grayscaleStatusKey)) {
                     grayscaleEnabled = sessionOverrides[grayscaleStatusKey] === true;
@@ -2192,6 +2186,12 @@
     // Listen for storage changes to be responsive
     chrome.storage.onChanged.addListener(function (changes, namespace) {
         if (namespace === 'sync') {
+            if (known) {
+                Object.entries(changes).forEach(([key, { newValue }]) => {
+                    if (newValue === undefined) delete known[key];
+                    else known[key] = newValue;
+                });
+            }
             reportIfRuleActive();
             let hasRelevantChanges = false;
 

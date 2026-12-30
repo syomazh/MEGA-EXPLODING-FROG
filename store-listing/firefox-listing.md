@@ -9,7 +9,7 @@ Copy each part into the matching field. The other files in this folder come from
 
 ## Name
 
-Mega Exploding Frog
+MEGA EXPLODING FROG
 
 ## Web address
 
@@ -58,7 +58,7 @@ GNU General Public License v3.0 only
 
 ## Privacy policy
 
-Mega Exploding Frog collects nothing and sends nothing to its developer.
+MEGA EXPLODING FROG collects nothing and sends nothing to its developer.
 
 Your settings, timers, modes and today's minutes on sites with a timer are kept in your browser. If you use Firefox Sync for add-ons, Mozilla may sync your settings between your computers.
 

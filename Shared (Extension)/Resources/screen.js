@@ -7,7 +7,6 @@
     const page = globalThis.focusPage;
     if (!page || page.screen) return;
 
-    const PICTURE = 'images/mascot.svg';
     const NOTE_SECONDS = 6;
     const FIRST = ['lockin', 'timer']; // whose words show when both block
 
@@ -32,26 +31,21 @@
                 background: #fff; color: #202122; font: 16px/1.6 sans-serif; text-align: left; }
             h1 { margin: 0 0 12px; padding: 0 0 6px; border-bottom: 1px solid #a2a9b1; font: 400 clamp(1.75rem, 5vw, 2.5rem)/1.3 "Linux Libertine", Georgia, Times, "Source Serif 4", serif; }
             p { margin: 0 0 24px; }
-            figure { box-sizing: border-box; width: min(100%, 260px); margin: 0 auto; padding: 4px; border: 1px solid #c8ccd1; background: #f8f9fa; text-align: center; }
+            figure { box-sizing: border-box; width: min(100%, 420px); margin: 0 auto; padding: 4px; border: 1px solid #c8ccd1; background: #f8f9fa; text-align: center; }
             figure div { padding: 24px 0; border: 1px solid #c8ccd1; background: #fff; }
-            img { display: inline-block; width: 140px; height: auto; }
             figcaption { padding: 6px 4px 4px; font-size: 14px; }
             .dark { background: #101418; color: #eaecf0; }
             .dark h1 { border-color: #72777d; }
             .dark figure { border-color: #54595d; background: #202122; }
-            .dark figure div { border-color: #54595d; background: #101418; }
-            .dark img { filter: invert(1); }`;
+            .dark figure div { border-color: #54595d; background: #101418; }`;
         const sheet = document.createElement('div');
         sheet.className = 'page';
         const title = document.createElement('h1');
         const body = document.createElement('p');
         const figure = document.createElement('figure');
         const picture = document.createElement('div');
-        const img = document.createElement('img');
-        img.src = chrome.runtime.getURL(PICTURE);
-        img.alt = '';
         const caption = document.createElement('figcaption');
-        picture.append(img);
+        picture.append(laserFrog(385));
         figure.append(picture, caption);
         sheet.append(title, body, figure);
         root.append(style, sheet);

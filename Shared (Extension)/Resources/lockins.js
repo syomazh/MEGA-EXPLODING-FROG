@@ -11,6 +11,7 @@
  *                                `events`: names of events that start it, instead of its own name
  * storage.local  lockinCalendar  { url, events: [{ id, title, start, end }], checkedAt, error, big }
  *                lockinPlan      { list: [{ id, title, name, kind, sites, limits, start, end }], checkedAt }
+ *                lockinPace      how often this device looks at the calendar: a name in PACES
  *                `lockinUse:${id} ${site}`  { seconds, at }, time spent on a site with a limit during one lock-in
  *
  * `limits` is there when some of the sites aren't simply blocked (or, with
@@ -28,6 +29,21 @@ globalThis.LockIns = (function () {
         { id: 'usual', name: 'Usual', kind: 'only', sites: ['instagram.com', 'tiktok.com', 'youtube.com', 'reddit.com', 'x.com', 'facebook.com'] },
         { id: 'everything', name: 'Everything', kind: 'except', sites: ['calendar.google.com', 'docs.google.com'] },
     ];
+
+    /**
+     * How often to look at the calendar. Each look fetches all of it, so this is
+     * how soon a change is noticed against how much data that takes. In seconds:
+     *   open        a page is opened or come back to, and the last look was this long ago
+     *   stay        the same page stays on screen
+     *   blocked     the same, for a page that a lock-in blocks: the event may have been deleted
+     *   background  at any time, by the browser's own timer
+     */
+    const PACES = {
+        quick: { open: 10, stay: 30, blocked: 30, background: 300 },
+        balanced: { open: 60, stay: 300, blocked: 30, background: 300 },
+        light: { open: 600, stay: 900, blocked: 120, background: 900 },
+    };
+    const readPace = stored => (Object.hasOwn(PACES, stored) ? stored : 'balanced');
 
     // --- Times ---
 
@@ -362,5 +378,5 @@ globalThis.LockIns = (function () {
     /** "18:00", or "18:00 tomorrow"; midnight tonight still counts as today. */
     const until = (ms, now) => (day(ms - 1, now) === 'today' ? clock(ms) : `${clock(ms)} ${day(ms, now)}`);
 
-    return { DEFAULT_MODES, readCalendar, readSite, readSites, readModes, readLimits, readEvents, eventsOf, nameKey, rulesOf, modeFor, makePlan, startedHere, covers, ruleFor, useKey, under, ahead, clock, day, until };
+    return { DEFAULT_MODES, PACES, readPace, readCalendar, readSite, readSites, readModes, readLimits, readEvents, eventsOf, nameKey, rulesOf, modeFor, makePlan, startedHere, covers, ruleFor, useKey, under, ahead, clock, day, until };
 })();

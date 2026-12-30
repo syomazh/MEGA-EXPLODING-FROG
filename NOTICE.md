@@ -1,14 +1,17 @@
 # Notice
 
-This is Mega Exploding Frog, a changed version of Digital Habits: Focus (changed
+This is MEGA EXPLODING FROG, a changed version of Digital Habits: Focus (changed
 since December 2026). It has its own name and icon, and is not made or endorsed
 by the Centre for Digital Habits. Their own notice
 starts at "Digital Habits: Focus" below.
 
 The frog icon (`icon-*.png`, `popup-*.png` and `large-w-background-1024.png` in
-`Shared (Extension)/Resources/images`) and the frog drawing beside it
-(`mascot.svg`) were made for this version and are under the same licence as the
-code. `icon-creation/make-frog-icons.py` draws the icon.
+`Shared (Extension)/Resources/images`), the frog with laser eyes beside it
+(`frog/frog-laser.webp`) and `docs/cover.jpg` were made for this version by
+`icon-creation/make-frog-icons.py`. The frog in them is a photo by Charlie
+Jackson, [Red-eyed Leaf Frog](https://commons.wikimedia.org/wiki/Special:Redirect/page/88384713),
+[CC BY 2.0](https://creativecommons.org/licenses/by/2.0), cut out and changed.
+The bomb and the cloud behind it are in the public domain.
 
 Digital Habits: Focus
 Copyright © Centre for Digital Habits CIC and contributors

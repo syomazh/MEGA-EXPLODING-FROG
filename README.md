@@ -1,6 +1,6 @@
-# Mega Exploding Frog
+# MEGA EXPLODING FROG
 
-<img src="Shared%20(Extension)/Resources/images/icon-128.png" alt="A green frog in front of an explosion" width="128"/>
+![A red-eyed tree frog riding an atomic bomb, with a mushroom cloud behind it](docs/cover.jpg)
 
 Hides distractions on websites. A browser extension for Firefox on desktop and Android; it should also work in Chrome and Edge.
 
@@ -46,7 +46,15 @@ A mode doesn't have to block a whole site. Click a site in it to choose:
 
 The minutes are the time you spend on that site during that one lock-in. The next one starts again from zero, and your daily timers go on as usual. Changes to a mode are saved as you make them and count at once, even for an event that has already started. Only a lock-in started from the popup stays as it was.
 
-While a page is on screen, it looks for changes about every half a minute (a minute on a phone), and otherwise every five minutes. Deleting or shortening the event cancels or shortens the lock-in, even while it is running; a blocked page notices within about half a minute. A lock-in started from the popup can't be stopped early. It works on websites in the browser, not on phone apps.
+Each check downloads the whole calendar, so **How often to check**, under Google Calendar in the same panel, lets you choose for each device:
+
+| | When it checks |
+| --- | --- |
+| **Quick** | Every half a minute while a page is on screen. Uses the most data |
+| **Balanced** | When you open or switch to a page, if the last check was over a minute ago, and every five minutes |
+| **Light** | About every 15 minutes. Uses the least data |
+
+Deleting or shortening the event cancels or shortens the lock-in, even while it is running; a blocked page notices within about half a minute (two minutes on Light). A lock-in started from the popup can't be stopped early. It works on websites in the browser, not on phone apps.
 
 ## Try it
 

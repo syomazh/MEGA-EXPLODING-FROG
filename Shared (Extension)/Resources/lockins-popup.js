@@ -39,6 +39,13 @@ document.addEventListener('DOMContentLoaded', function () {
         connect: 'Connect',
         connecting: 'Connecting…',
         checked: ago => `Connected, checked ${ago}`,
+        pace: 'How often to check',
+        paces: {
+            quick: ['Quick', 'Notices a change within about 30 seconds. Uses the most data.'],
+            balanced: ['Balanced', 'Checks when you open or switch to a page, and every 5 minutes.'],
+            light: ['Light', 'Checks about every 15 minutes. Uses the least data.'],
+        },
+        size: megabytes => ` Each check loads up to ${megabytes} MB.`,
         phone: 'Add a device',
         phoneHelp: 'Scan this with your phone’s camera, copy the text, and paste it into the calendar box there. It brings your modes too. Keep it private: it can read your calendar.',
         phoneTooLong: 'Too much for a code. Copy the text instead.',
@@ -75,6 +82,7 @@ document.addEventListener('DOMContentLoaded', function () {
     let modes = LockIns.DEFAULT_MODES;
     let plan = { list: [], checkedAt: 0 };
     let calendar = {};
+    let pace = LockIns.readPace();
     let panel = null;
     let allPicks = {};      // site -> what was picked there with "Pick…"
     let editing = null;     // id of the mode being edited, or 'new'
@@ -439,11 +447,24 @@ document.addEventListener('DOMContentLoaded', function () {
             heading(TEXT.calendar),
             h('p', { className: 'lockin-quiet' }, TEXT.checked(ago)),
             calendar.error && h('p', { className: 'lockin-problem' }, TEXT.errors[calendar.error]),
+            pacePart(),
             h('p', { className: 'lockin-links' },
                 calendar.error === 'permission' ? link('Allow', () => { ask(); }) : link('Check now', () => send({ type: 'lockinCheck' })),
                 link(TEXT.phone, () => { sharing = !sharing; draw(); }, { 'aria-expanded': String(sharing) }),
                 link('Disconnect', () => { sharing = false; send({ type: 'lockinDisconnect' }); })),
             sharing && sharePart());
+    }
+
+    function pacePart() {
+        const says = () => TEXT.paces[pace][1] + (calendar.size ? TEXT.size(Math.max(0.1, calendar.size / 1e6).toFixed(1)) : '');
+        const note = h('p', { className: 'lockin-quiet' }, says());
+        const choice = h('select', { className: 'shadcn-input', onchange: () => {
+            pace = choice.value;
+            note.textContent = says();
+            chrome.storage.local.set({ lockinPace: pace });
+        } }, Object.entries(TEXT.paces).map(([value, [name]]) => h('option', { value }, name)));
+        choice.value = pace;
+        return h('div', { className: 'lockin-pace' }, h('label', {}, h('span', {}, TEXT.pace), choice), note);
     }
 
     function sharePart() {
@@ -567,10 +588,11 @@ document.addEventListener('DOMContentLoaded', function () {
 
     place();
     new MutationObserver(place).observe(document.getElementById('popup-content'), { childList: true });
-    chrome.storage.local.get(['lockinPlan', 'lockinCalendar'], local => {
+    chrome.storage.local.get(['lockinPlan', 'lockinCalendar', 'lockinPace'], local => {
         chrome.storage.sync.get('lockinModes', synced => {
             plan = local.lockinPlan || plan;
             calendar = local.lockinCalendar || {};
+            pace = LockIns.readPace(local.lockinPace);
             modes = LockIns.readModes(synced.lockinModes);
             draw();
             chrome.runtime.sendMessage({ type: 'lockinVisit', gap: 3 }, () => { void chrome.runtime.lastError; });

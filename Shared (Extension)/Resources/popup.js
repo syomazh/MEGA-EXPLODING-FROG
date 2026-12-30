@@ -252,6 +252,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
         setupUsagePing();
 
+        document.getElementById('delay-picture').append(laserFrog(200));
+
         // Whether time running out is shown with an explosion (frog.js)
         const frogToggle = document.getElementById('frogToggle');
         chrome.storage.sync.get('frogAnimations', result => { frogToggle.checked = result.frogAnimations !== false; });
@@ -2857,7 +2859,7 @@ document.addEventListener('DOMContentLoaded', function () {
             note.className = 'page-needs-reload';
             note.setAttribute('role', 'status');
             const text = document.createElement('p');
-            text.textContent = 'Reload this page to use Mega Exploding Frog on it.';
+            text.textContent = 'Reload this page to use MEGA EXPLODING FROG on it.';
             const button = document.createElement('button');
             button.type = 'button';
             button.textContent = 'Reload page';
@@ -3036,7 +3038,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 currentURL = new URL(tab[0].url);
             } catch (e) {
                 console.warn("Invalid URL:", tab[0].url);
-                showUnsupportedPageMessage(`Mega Exploding Frog can't run on this page (${tab[0].url.split('/')[0]}...).`);
+                showUnsupportedPageMessage(`MEGA EXPLODING FROG can't run on this page (${tab[0].url.split('/')[0]}...).`);
                 return;
             }
 
@@ -3047,7 +3049,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
             // Extension pages aren't sites (Safari uses the extension UUID as hostname).
             if (/^(chrome|chrome-extension|moz-extension|safari-web-extension|about):/.test(currentURL.protocol)) {
-                showUnsupportedPageMessage('Mega Exploding Frog only runs on websites. Open one and try again.');
+                showUnsupportedPageMessage('MEGA EXPLODING FROG only runs on websites. Open one and try again.');
                 return;
             }
 
@@ -3114,7 +3116,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 });
 
             } else {
-                showUnsupportedPageMessage(`Mega Exploding Frog can't change this page (${currentURL.protocol}//...).`);
+                showUnsupportedPageMessage(`MEGA EXPLODING FROG can't change this page (${currentURL.protocol}//...).`);
             }
 
             if (currentSiteIdentifier) {

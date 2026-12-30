@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
   "default_locale": "en",
-  "name": "Mega Exploding Frog",
+  "name": "MEGA EXPLODING FROG",
   "description": "Hides distractions on websites (YouTube, Instagram, Reddit and more).",
-  "version": "6.18.0",
+  "version": "6.20.0",
   "icons": {
     "48": "images/icon-48.png",
     "96": "images/icon-96.png",
@@ -28,6 +28,7 @@
       "js": [
         "shared_data.js",
         "selectors.js",
+        "laser-frog.js",
         "content.js",
         "screen.js",
         "frog.js",
@@ -63,7 +64,6 @@
   "web_accessible_resources": [
     {
       "resources": [
-        "images/mascot.svg",
         "images/frog/*.webp"
       ],
       "matches": [

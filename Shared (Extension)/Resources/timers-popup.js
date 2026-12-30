@@ -13,7 +13,7 @@ document.addEventListener('DOMContentLoaded', function () {
         left: minutes => `${minutes} min left`,
         locked: 'Settings are locked, so you can only make this shorter.',
         lockedItem: 'Settings are locked',
-        updated: 'Mega Exploding Frog was updated. Restart it to finish.',
+        updated: 'MEGA EXPLODING FROG was updated. Restart it to finish.',
         restart: 'Restart',
     };
     const CLOCK = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';

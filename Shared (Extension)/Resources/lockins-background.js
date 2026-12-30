@@ -10,8 +10,10 @@
     const PLAN = 'lockinPlan';
     const MODES = 'lockinModes';
     const ORIGIN = 'https://calendar.google.com/*';
-    const EVERY = 5; // minutes
+    const PACE = 'lockinPace';
     const MINUTE = 60000;
+
+    const readPace = async () => LockIns.PACES[LockIns.readPace((await chrome.storage.local.get(PACE))[PACE])];
 
     // One change to the plan at a time.
     let queue = Promise.resolve();
@@ -92,7 +94,7 @@
             const modes = await readModes();
             const next = got.error
                 ? { ...calendar, error: got.error, triedAt: now }
-                : { url, events: LockIns.readCalendar(got.text, now, modes), checkedAt: now, big: got.text.length > 1e6 };
+                : { url, events: LockIns.readCalendar(got.text, now, modes), checkedAt: now, big: got.text.length > 1e6, size: got.text.length };
             await chrome.storage.local.set({ [CALENDAR]: next });
         });
         await replan();
@@ -135,7 +137,7 @@
     });
 
     chrome.alarms.onAlarm.addListener(alarm => {
-        if (alarm.name === 'lockinCheck') check(EVERY - 1);
+        if (alarm.name === 'lockinCheck') checkIfDue();
         if (alarm.name === 'lockinStart') check().then(replan);
     });
     // Only events that start a mode are kept, so with other names to look for, look again.
@@ -150,7 +152,15 @@
     });
     chrome.permissions.onAdded.addListener(() => check());
 
+    const checkIfDue = async () => check((await readPace()).background / 60 - 1);
+
     // Alarms don't outlive the browser, so make sure of it each time this wakes.
-    chrome.alarms.get('lockinCheck').then(alarm => { if (!alarm) chrome.alarms.create('lockinCheck', { periodInMinutes: EVERY }); });
-    check(EVERY - 1);
+    async function keepTime() {
+        const periodInMinutes = (await readPace()).background / 60;
+        const alarm = await chrome.alarms.get('lockinCheck');
+        if (!alarm || alarm.periodInMinutes !== periodInMinutes) chrome.alarms.create('lockinCheck', { periodInMinutes });
+    }
+    chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes[PACE]) keepTime(); });
+    keepTime();
+    checkIfDue();
 })();
