@@ -16,3 +16,4 @@ Each of them keeps the licence of what it was made from. The ones the extension 
 | `boom-mushroom.webp`, `nuke-wide.webp` | [Trinity test.gif](https://commons.wikimedia.org/wiki/File:Trinity_test.gif) | From [this video](https://www.youtube.com/watch?v=2dMeI-pyKPM) | Public domain | Sped up; in the first, sky removed |
 | `nuke-tall.webp` | [Bomba atomica.gif](https://commons.wikimedia.org/wiki/File:Bomba_atomica.gif) | Marcin n® ☼, recreated by Quibik | [CC BY-SA 2.5](https://creativecommons.org/licenses/by-sa/2.5) | Smoothed and enlarged |
 | `nuke-flash.webp` | [Hardtack1Juniper.gif](https://commons.wikimedia.org/wiki/File:Hardtack1Juniper.gif) | US Atomic Energy Commission | Public domain | Shortened, sped up, enlarged |
+| `frog-sign.webp` | [Frog on bough](https://commons.wikimedia.org/wiki/Special:Redirect/page/168996) | Harmen Piekema | [GPL](https://www.gnu.org/licenses/gpl.html) | Background removed, colours changed, made smaller |

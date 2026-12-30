@@ -20,6 +20,8 @@ document.addEventListener('DOMContentLoaded', function () {
         add: 'New',
         modesHelp: (other, first) => `A calendar event called “${other}” starts that mode, and one called “lock in” starts ${first}. Capitals, spaces and small typos don’t matter.`,
         events: 'Started by events called',
+        blocked: 'When a site is blocked',
+        blockedChoices: { screen: 'Show that I’m locked in', to: 'Redirect to…' },
         siteChoices: {
             only: { all: 'Block it', after: 'Block it after', hide: 'Hide parts of it' },
             except: { all: 'Leave it open', after: 'Block it after', hide: 'Hide parts of it' },
@@ -47,10 +49,6 @@ document.addEventListener('DOMContentLoaded', function () {
         },
         size: megabytes => ` Each check loads up to ${megabytes} MB.`,
         phone: 'Add a device',
-        phoneHelp: 'Scan this with your phone’s camera, copy the text, and paste it into the calendar box there. It brings your modes too. Keep it private: it can read your calendar.',
-        phoneTooLong: 'Too much for a code. Copy the text instead.',
-        copy: 'Copy the text',
-        copied: 'Copied',
         errors: {
             notALink: 'That isn’t the secret address. It starts with https://calendar.google.com/calendar/ical/ and ends with .ics.',
             permission: 'Firefox still needs your OK to read calendar.google.com.',
@@ -61,7 +59,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M9 15l2 2 4-4"/></svg>';
     const ORIGIN = 'https://calendar.google.com/*';
     const SETTINGS_URL = 'https://calendar.google.com/calendar/u/0/r/settings';
-    const SETUP = 'setup1'; // what the text for another device starts with
+    const SETUP = 'setup1'; // what the text from another device started with before share-popup.js
     const LENGTHS = [[30, '30 min'], [60, '1 hour'], [90, '1½ hours'], [120, '2 hours'], [180, '3 hours'], [240, '4 hours']];
     const LINE_BEFORE = 6 * 3600000;
     const MINUTES = [1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120];
@@ -214,6 +212,20 @@ document.addEventListener('DOMContentLoaded', function () {
         kind.value = mode.kind;
         const events = h('input', { type: 'text', className: 'shadcn-input', value: (mode.events || []).join(', '), placeholder: mode.name, autocomplete: 'off', 'aria-label': `${TEXT.events} (with a comma between them)` });
         name.addEventListener('input', () => { events.placeholder = name.value; });
+        const blocked = h('select', { className: 'shadcn-input' }, Object.entries(TEXT.blockedChoices).map(([value, text]) => h('option', { value }, text)));
+        blocked.value = mode.to ? 'to' : 'screen';
+        const to = h('input', { type: 'text', className: 'shadcn-input', value: mode.to || '', placeholder: 'docs.google.com', hidden: !mode.to, inputMode: 'url', spellcheck: false, autocapitalize: 'off', autocomplete: 'off', 'aria-label': 'Where to go instead' });
+        blocked.addEventListener('change', () => { to.hidden = blocked.value !== 'to'; keep(); if (!to.hidden) to.focus(); });
+        to.addEventListener('input', () => { problem.hidden = true; });
+        /** What is wrong with the address, or ''. */
+        function toProblem() {
+            if (to.hidden) return '';
+            const address = LockIns.readAddress(to.value);
+            if (!address) return 'Where should it go? Type a site or a page.';
+            const target = LockIns.siteOfAddress(address);
+            const isBlocked = target && kind.value === 'only' && sites.some(s => LockIns.covers(s, target) && !(limits[s] && limits[s].hide));
+            return isBlocked ? `This mode blocks ${target}, so it can’t go there.` : '';
+        }
         let sites = [...mode.sites];
         const limits = structuredClone(mode.limits || {});
         let opened = null; // the site whose choices show
@@ -264,7 +276,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const focusSite = site => { const row = list.querySelector(`[data-site="${site}"] > button`); if (row) row.focus(); };
         kind.addEventListener('change', () => { drawSites(); keep(); });
         // Not at every letter: half a name would drop the event that is on.
-        [name, events].forEach(el => el.addEventListener('change', () => keep()));
+        [name, events, to].forEach(el => el.addEventListener('change', () => keep()));
         const problem = h('p', { className: 'lockin-problem', role: 'alert', hidden: true });
         const complain = (field, text) => { problem.textContent = text; problem.hidden = false; if (field) field.focus(); };
 
@@ -281,6 +293,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 focusSite(bare);
                 return complain(null, `Choose what to hide on ${bare}.`);
             }
+            if (toProblem()) return complain(to, toProblem());
             store(withEdits(), finish);
         }
         function withEdits() {
@@ -293,6 +306,7 @@ document.addEventListener('DOMContentLoaded', function () {
             if (called.length) next.events = called;
             const kept = LockIns.readLimits(limits, sites);
             if (kept) next.limits = kept;
+            if (!to.hidden && !toProblem()) next.to = LockIns.readAddress(to.value);
             return saved ? modes.map(m => (m.id === id ? next : m)) : [...modes, next];
         }
         /** Saves without a word, unless there is no room. */
@@ -320,7 +334,8 @@ document.addEventListener('DOMContentLoaded', function () {
             keep();
         };
         drawSites();
-        return h('div', { className: 'feature-panel lockin-editor' }, name, h('label', { className: 'lockin-quiet lockin-events' }, h('span', {}, TEXT.events), events), kind, list, addRow, problem,
+        return h('div', { className: 'feature-panel lockin-editor' }, name, h('label', { className: 'lockin-quiet lockin-events' }, h('span', {}, TEXT.events), events), kind, list, addRow,
+            h('label', { className: 'lockin-quiet lockin-events' }, h('span', {}, TEXT.blocked), blocked), to, problem,
             h('div', { className: 'feature-panel-actions' },
                 !isNew && modes.length > 1 && h('button', { type: 'button', className: 'feature-panel-off', onclick: () => store(others(), finish) }, 'Remove'),
                 h('button', { type: 'button', className: 'feature-panel-done', onclick: save }, 'Save')));
@@ -423,20 +438,13 @@ document.addEventListener('DOMContentLoaded', function () {
                 const setup = JSON.parse(new TextDecoder().decode(bytes));
                 url = setup.url;
                 if (Array.isArray(setup.modes)) {
-                    theirs = setup.modes.map(([name, kind, sites, limits, events], i) => ({ id: `m${i}`, name: String(name).slice(0, 30), kind: kind ? 'except' : 'only', sites: LockIns.readSites(String(sites)).filter(Boolean), limits, events: LockIns.readEvents(events) }))
-                        .map(({ limits, events, ...m }) => { const good = LockIns.readLimits(limits, m.sites); return { ...m, ...(good && { limits: good }), ...(events.length && { events }) }; });
+                    theirs = LockIns.cleanModes(setup.modes.map(([name, kind, sites, limits, events]) => ({ name: String(name), kind: kind ? 'except' : 'only', sites: String(sites).split(' '), limits, events })));
                 }
             }
             const { protocol, hostname, pathname } = new URL(url);
             if (protocol === 'https:' && hostname === 'calendar.google.com' && /^\/calendar\/ical\/.+\.ics$/.test(pathname)) return { url, theirs };
         } catch (e) { /* neither */ }
         return null;
-    }
-
-    function setupText(withModes) {
-        const setup = { url: calendar.url };
-        if (withModes) setup.modes = modes.map(m => [m.name, m.kind === 'except' ? 1 : 0, m.sites.join(' '), ...(m.limits || m.events ? [m.limits || 0] : []), ...(m.events ? [m.events] : [])]);
-        return SETUP + btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(setup))));
     }
 
     function calendarPart(now) {
@@ -452,7 +460,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 calendar.error === 'permission' ? link('Allow', () => { ask(); }) : link('Check now', () => send({ type: 'lockinCheck' })),
                 link(TEXT.phone, () => { sharing = !sharing; draw(); }, { 'aria-expanded': String(sharing) }),
                 link('Disconnect', () => { sharing = false; send({ type: 'lockinDisconnect' }); })),
-            sharing && sharePart());
+            sharing && SettingsShare.copyPart());
     }
 
     function pacePart() {
@@ -467,14 +475,6 @@ document.addEventListener('DOMContentLoaded', function () {
         return h('div', { className: 'lockin-pace' }, h('label', {}, h('span', {}, TEXT.pace), choice), note);
     }
 
-    function sharePart() {
-        const all = setupText(true);
-        const code = QrCode.svg(all);
-        if (code) { code.setAttribute('role', 'img'); code.setAttribute('aria-label', 'QR code'); }
-        const copy = link(TEXT.copy, () => navigator.clipboard.writeText(all).then(() => { copy.textContent = TEXT.copied; }));
-        return h('div', { className: 'feature-panel lockin-share' }, code, h('p', { className: 'lockin-quiet' }, code ? TEXT.phoneHelp : TEXT.phoneTooLong), copy);
-    }
-
     // Must run straight from the click, or the browser refuses to ask.
     const ask = () => chrome.permissions.request({ origins: [ORIGIN] });
 
@@ -484,7 +484,10 @@ document.addEventListener('DOMContentLoaded', function () {
     function connectPart() {
         const field = h('input', { type: 'text', className: 'shadcn-input', value: typed, placeholder: 'https://calendar.google.com/…', autocomplete: 'off', spellcheck: false, autocapitalize: 'off', 'aria-label': 'Secret address in iCal format', oninput: () => { typed = field.value; } });
         const problem = trouble || (!connecting && calendar.error) || '';
+        // All the settings from another device, not only a calendar
+        if (SettingsShare.isShared(typed)) return h('section', { className: 'settings-section' }, heading(TEXT.calendar), SettingsShare.pastePart(typed));
         const go = () => {
+            if (SettingsShare.isShared(field.value)) return draw();
             const got = readPasted(field.value);
             trouble = got ? '' : 'notALink';
             if (!got) return draw();
@@ -519,7 +522,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     /** For changes from elsewhere: not while something is being typed. */
     function drawUnlessBusy() {
-        const busy = panel && (editing || (document.activeElement && document.activeElement.matches('.lockin-panel input, .lockin-panel select')));
+        const busy = panel && (editing || panel.querySelector('.share-paste, .lockin-share') || (document.activeElement && document.activeElement.matches('.lockin-panel input, .lockin-panel select')));
         if (busy) line();
         else draw();
     }

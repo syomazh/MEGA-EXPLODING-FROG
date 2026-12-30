@@ -2,7 +2,7 @@
  * Timers, on the page: hide an item, or block the whole site, once the site
  * has been on screen for so many minutes today. timers-popup.js sets them.
  *
- * storage.sync  `${site}Timers`   { site: 20, items: { instagramReels: 10 }, picks: { "<selector>": 5 }, names: { instagramReels: "Reels" } }
+ * storage.sync  `${site}Timers`   { site: 20, redirect: true, items: { instagramReels: 10 }, picks: { "<selector>": 5 }, names: { instagramReels: "Reels" } }
  * storage.local `timerUse:${site}` { day: "2026-12-24", seconds: 340, at: <ms> }
  *
  * Time is counted only on sites that have a timer, only while the page is
@@ -27,6 +27,7 @@
     const site = page.site;
     const RULES_KEY = `${site}Timers`;
     const PICKS_KEY = `${site}CustomHiddenElements`;
+    const TO_KEY = `${site}RedirectUrl`; // where to go when the site's time is up, with `redirect`
     const USE_PREFIX = 'timerUse:';
     const USE_KEY = USE_PREFIX + site;
     const SAVE_EVERY = 5; // seconds
@@ -35,6 +36,7 @@
 
     let rules = null;
     let picks = [];
+    let to = '';
     let use = null;     // what storage holds
     let pending = 0;    // seconds counted here and not saved yet
     let lastTick = Date.now();
@@ -67,7 +69,7 @@
 
     function applyBlocking() {
         const minutes = rules && rules.site;
-        page.screen.set('timer', isUp(minutes) ? { title: TEXT.title, body: TEXT.body(minutes, displayName), caption: TEXT.caption } : null);
+        page.screen.set('timer', isUp(minutes) ? { title: TEXT.title, body: TEXT.body(minutes, displayName), caption: TEXT.caption, to: rules.redirect ? to : null } : null);
     }
 
     /** True when another part was hidden. */
@@ -75,6 +77,8 @@
         const more = applyHiding();
         applyBlocking();
         page.showLeft('timer', page.screen.has('timer') ? [] : allTimers());
+        const minutes = rules && rules.site;
+        page.timeLeft.set('timer', minutes > 0 ? minutes * 60 - usedSeconds() : null);
         return more;
     }
 
@@ -146,8 +150,9 @@
         if (apply() || (page.screen.has('timer') && !blocked)) save();
     }
 
-    chrome.storage.sync.get([RULES_KEY, PICKS_KEY], synced => {
+    chrome.storage.sync.get([RULES_KEY, PICKS_KEY, TO_KEY], synced => {
         rules = synced[RULES_KEY] || null;
+        to = synced[TO_KEY] || '';
         picks = Array.isArray(synced[PICKS_KEY]) ? synced[PICKS_KEY] : [];
         chrome.storage.local.get(null, local => {
             use = local[USE_KEY] || null;
@@ -159,7 +164,8 @@
 
     chrome.storage.onChanged.addListener((changes, area) => {
         if (area === 'local' && changes[USE_KEY]) use = changes[USE_KEY].newValue || null;
-        else if (area === 'sync' && Object.keys(changes).some(k => k === RULES_KEY || k === PICKS_KEY || (rules && rules.items && k.replace(/Status$/, '') in rules.items))) {
+        else if (area === 'sync' && Object.keys(changes).some(k => k === RULES_KEY || k === PICKS_KEY || k === TO_KEY || (rules && rules.items && k.replace(/Status$/, '') in rules.items))) {
+            if (changes[TO_KEY]) to = changes[TO_KEY].newValue || '';
             if (changes[RULES_KEY]) rules = changes[RULES_KEY].newValue || null;
             if (changes[PICKS_KEY]) picks = Array.isArray(changes[PICKS_KEY].newValue) ? changes[PICKS_KEY].newValue : [];
             readTicked(apply);

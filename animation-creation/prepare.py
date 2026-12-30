@@ -8,7 +8,7 @@ which preview.html shows. The extension has its own copies, in images/frog.
 import glob, json, os, re, subprocess, sys, tempfile, time
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageEnhance
 from scipy import ndimage as nd
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -204,9 +204,9 @@ def nuke_flash():
 
 # --- Stills ---
 
-def traced(start, size, outline, holes=(), crop=None):
+def traced(start, size, outline, holes=(), crop=None, path=None):
     """Cuts a photo along an outline that was traced by hand, in the pixels of `size`."""
-    image = Image.open(source(start)).convert('RGB').resize(size, Image.LANCZOS)
+    image = Image.open(path or source(start)).convert('RGB').resize(size, Image.LANCZOS)
     if crop:
         image = image.crop(crop[0]).resize(crop[1], Image.LANCZOS)
     mask = Image.new('L', image.size)
@@ -244,6 +244,29 @@ SITTING_FROG = [
     (292, 812), (300, 808), (290, 750), (295, 725), (268, 700), (256, 660), (262, 625), (290, 605), (300, 570), (315, 510), (330, 470), (328, 440),
     (312, 400), (305, 368), (270, 360), (230, 350), (150, 350), (95, 348), (70, 335), (68, 310), (88, 270), (92, 240), (70, 222), (55, 195)]
 BEHIND_THE_LEG = [(430, 488), (520, 505), (600, 545), (650, 585), (680, 612), (600, 612), (480, 597), (412, 600), (425, 540)]
+
+
+ON_A_BOUGH = [
+    (212, 580), (215, 530), (235, 490), (275, 455), (310, 430), (335, 405), (345, 375), (336, 340), (342, 300), (360, 265), (395, 240), (430, 232), (465,
+    220), (500, 222), (535, 245), (560, 262), (600, 258), (650, 270), (700, 275), (750, 268), (800, 265), (850, 255), (890, 225), (940, 200), (990, 195),
+    (1040, 205), (1090, 228), (1150, 243), (1255, 250), (1285, 280), (1310, 320), (1325, 360), (1345, 395), (1355, 440), (1360, 468), (1385, 462), (1408,
+    440), (1392, 410), (1390, 375), (1402, 350), (1440, 333), (1500, 345), (1550, 375), (1610, 420), (1650, 460), (1685, 520), (1710, 580), (1735, 640),
+    (1765, 700), (1770, 740), (1765, 760), (1790, 790), (1803, 830), (1805, 880), (1812, 930), (1830, 980), (1838, 1050), (1832, 1062), (1835, 1130),
+    (1842, 1220), (1840, 1255), (1822, 1263), (1800, 1235), (1785, 1180), (1768, 1110), (1752, 1072), (1735, 1045), (1715, 1052), (1700, 1030), (1690,
+    980), (1665, 920), (1640, 870), (1618, 858), (1603, 885), (1600, 930), (1590, 980), (1580, 1040), (1580, 1070), (1600, 1120), (1640, 1180), (1648,
+    1205), (1630, 1215), (1595, 1200), (1555, 1160), (1530, 1110), (1510, 1070), (1497, 1060), (1495, 1110), (1485, 1180), (1480, 1260), (1465, 1275),
+    (1447, 1265), (1440, 1180), (1435, 1100), (1432, 1030), (1430, 975), (1400, 982), (1340, 990), (1300, 985), (1288, 965), (1300, 942), (1350, 932),
+    (1395, 930), (1370, 915), (1310, 865), (1250, 845), (1190, 838), (1130, 865), (1070, 890), (1000, 903), (920, 900), (860, 885), (790, 860), (740,
+    850), (690, 862), (640, 870), (625, 885), (650, 925), (690, 970), (740, 1020), (772, 1050), (770, 1072), (745, 1076), (700, 1050), (640, 1000), (600,
+    960), (600, 1000), (620, 1050), (627, 1090), (612, 1108), (590, 1095), (570, 1055), (545, 1000), (515, 950), (480, 915), (445, 880), (430, 850), (415,
+    810), (395, 780), (385, 740), (370, 745), (345, 790), (325, 797), (315, 780), (320, 750), (290, 750), (250, 780), (210, 820), (170, 865), (145, 895),
+    (125, 895), (122, 870), (140, 835), (180, 780), (230, 735), (290, 705), (340, 693), (300, 670), (250, 640), (220, 610)]
+
+
+def frog_sign():
+    """Its toes hung over the bough, so here they hang over the edge of the time-left sign."""
+    cut = traced('', (2000, 1500), ON_A_BOUGH, path=os.path.join(HERE, 'originals', 'frog-on-bough.jpg'))
+    return save('frog-sign', ImageEnhance.Color(fit(cut, 200)).enhance(1.25), quality=85, faces='left')
 
 
 def bomb_little_boy():
@@ -306,7 +329,7 @@ def frog_croak():
 
 
 JOBS = {f.__name__: f for f in (frog_walk, fireball, supernova, mushroom, nuke_wide, nuke_tall, nuke_flash,
-                              bomb_round, bomb_little_boy, bomb_cutaway, bomb_tnt, frog_sitting, frog_croak)}
+                              bomb_round, bomb_little_boy, bomb_cutaway, bomb_tnt, frog_sitting, frog_sign, frog_croak)}
 
 
 def run(name):

@@ -18,6 +18,7 @@
         soon: (site, minutes) => `Lock-in blocks ${site} in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`,
     };
     const NOTE_AT = 5; // minutes before
+    const SIGN_AT = 120; // minutes before, for the time-left sign (time-left.js)
     const JUST_NOW = 3; // seconds: a look this recent is as good as a new one
     const SAVE_EVERY = 5; // seconds
     const site = location.hostname.replace(/^www\./, '');
@@ -120,18 +121,22 @@
             title: TEXT.title,
             body: current.rule.after ? TEXT.bodyAfter(current.rule.after, until, site) : TEXT.body(current.name, until, site),
             caption: TEXT.caption,
+            to: current.rule.to,
         } : null);
         // Something just ran out: save now, so a reload agrees.
         if (hide(on) || (current && !was)) saveUses();
         page.showLeft('lockin', current ? [] : limits(on.filter(isTimed)));
+        const next = LockIns.ahead(mine, now).find(e => e.rule.after === 0);
+        const ends = on.filter(e => e.rule.after > 0).map(e => e.rule.after * 60 - usedSeconds(e));
+        if (next && next.start - now <= SIGN_AT * 60000) ends.push((next.start - now) / 1000);
+        page.timeLeft.set('lockin', ends.length ? Math.min(...ends) : null);
         // Another page may have asked just before, so settle for a look that is nearly as fresh.
         const every = current ? pace.blocked : pace.stay;
         if (now - asked >= every * 1000) visit(every * 0.7);
         if (current || document.visibilityState !== 'visible') return;
-        const next = LockIns.ahead(mine, now).find(e => e.rule.after === 0);
         if (next && next.start !== noted && next.start - now <= NOTE_AT * 60000) {
             noted = next.start;
-            page.screen.note(TEXT.soon(site, Math.ceil((next.start - now) / 60000)));
+            if (!page.timeLeft.isShown()) page.screen.note(TEXT.soon(site, Math.ceil((next.start - now) / 60000)));
         }
     }
 

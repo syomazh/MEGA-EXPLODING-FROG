@@ -1928,7 +1928,18 @@
             }
 
             reportIfRuleActive(true);
-            window.location.replace(targetHref);
+            globalThis.focusPage.screen.set('redirect', { title: '', body: '', caption: '', to: targetHref });
+        });
+    }
+
+    // Turned off, or pointed elsewhere, during the countdown that someone who comes straight back gets (screen.js).
+    function followRedirect() {
+        const screen = globalThis.focusPage && globalThis.focusPage.screen;
+        if (!screen || !screen.has('redirect')) return;
+        chrome.storage.sync.get(redirectKeys(), function (result) {
+            const targetHref = redirectTargetFrom(result);
+            const applies = targetHref && !isAlreadyAtRedirectTarget(targetHref) && redirectAppliesHere(targetHref, result);
+            screen.set('redirect', applies ? { title: '', body: '', caption: '', to: targetHref } : null);
         });
     }
 
@@ -2186,6 +2197,7 @@
     // Listen for storage changes to be responsive
     chrome.storage.onChanged.addListener(function (changes, namespace) {
         if (namespace === 'sync') {
+            if (redirectKeys().some(key => key in changes)) followRedirect();
             if (known) {
                 Object.entries(changes).forEach(([key, { newValue }]) => {
                     if (newValue === undefined) delete known[key];
@@ -2323,6 +2335,7 @@
         if (!message || !message.type) return;
         if (message.type === 'sessionOverride') {
             sessionOverrides[message.key] = message.value;
+            followRedirect();
             reportIfRuleActive();
             if (typeof message.key === 'string' && message.key.endsWith('GrayscaleStatus')) {
                 applyGrayscaleStyle(message.value === true);
@@ -2437,9 +2450,9 @@
         }
     });
 
-    // For screen.js, frog.js, limits.js, timers.js and lockins-page.js, which run next.
+    // For screen.js, frog.js, time-left.js, limits.js, timers.js and lockins-page.js, which run next.
     globalThis.focusPage = {
-        site: currentSiteIdentifier, createStyleElement, getUiLayer, releaseUiLayerIfEmpty, whileVisible,
+        site: currentSiteIdentifier, createStyleElement, getUiLayer, releaseUiLayerIfEmpty, whileVisible, resolveRedirectTarget,
         isDark: () => currentTheme === 'dark',
     };
 

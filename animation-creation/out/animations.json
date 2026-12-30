@@ -100,5 +100,12 @@
     "width": 200,
     "height": 222,
     "bytes": 10358
+  },
+  "frog-sign": {
+    "file": "frog-sign.webp",
+    "width": 200,
+    "height": 126,
+    "faces": "left",
+    "bytes": 10544
   }
 }

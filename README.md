@@ -10,13 +10,16 @@ Hides distractions on websites. A browser extension for Firefox on desktop and A
 | **Pick…** | Hides anything you click, on any website |
 | **Greyscale** | Turns the site greyscale |
 | **Delay** | Makes you wait before the site opens |
-| **Redirect** | Sends you to another page instead |
-| **Time limit** | Blocks the whole site after so many minutes a day |
+| **Time limit** | Blocks the whole site after so many minutes a day, or redirects you somewhere else. Can also show the time left on the page |
 | **The clock beside any item** | Hides just that item after so many minutes a day |
 | **The calendar icon** | Locks in: blocks a set of sites, or all but some, for a while. Start one now, or put it in Google Calendar |
 | **The padlock** | Locks your settings, so undoing any of this takes a wait |
 
-When time runs out for something while you are looking at it, a frog walks up and leaves a bomb, and it goes in an explosion that suits its size. When the whole site is blocked, the page goes. The show takes a few seconds; a blocked site can't be used while it plays. It doesn't play when a page loads, or if your device is set to show less motion, and you can turn off **Frog and bombs** in the settings.
+With **Redirect to…** under **Time limit**, you can go to another site, like `wikipedia.org`, or to a page on the same one, like `/feed/subscriptions`. Set the minutes to 0 to go there right away. The popup shows the settings of the site you are on, so if you come back to a site within 10 seconds of being sent away, it stays covered and counts down 5 seconds first. Open the popup in that time to change its settings; the countdown waits while the popup is open.
+
+To see how long a site has left, tick **Show the time left on the page** under **Time limit** in the popup while you are on it. A small sign with a frog then comes with every page of that site, until you close it with its ×. It counts down to whatever blocks the whole site first: its time limit, a lock-in's, or a lock-in that starts within two hours.
+
+When time runs out for something while you are looking at it, a frog walks up and leaves a bomb, and it goes in an explosion that suits its size. When the whole site is blocked, the page goes. The show takes a few seconds; a blocked site can't be used while it plays. It doesn't play when a page loads, or if your device is set to show less motion, and you can turn off **Frog and bombs** in the settings, which takes the frog off the sign too.
 
 Your settings, and the minutes counted on sites with a timer or a limit, stay in your browser. The only thing it ever contacts is Google Calendar, to read yours, and only if you connect it.
 
@@ -24,7 +27,7 @@ Your settings, and the minutes counted on sites with a timer or a limit, stay in
 
 1. On a computer, open [Google Calendar's settings](https://calendar.google.com/calendar/u/0/r/settings), click your calendar on the left, and under **Integrate calendar** copy the **Secret address in iCal format**. Anyone with this address can read your calendar, so don't share it.
 2. Click the calendar icon in the popup, paste it and click **Connect**.
-3. For your phone, click **Add a device** there, scan the code, and paste the text into the same box on the phone.
+3. For your phone, copy your settings to it as described [below](#same-settings-on-another-device). The calendar comes along.
 
 Then an event named after one of your modes, or with "lock in" in its title, starts a lock-in on every device you set up:
 
@@ -44,6 +47,8 @@ A mode doesn't have to block a whole site. Click a site in it to choose:
 - **Block it after** some minutes there
 - **Hide parts of it**, like Shorts or comments, or anything you picked with **Pick…**, each right away or after some minutes there
 
+**When a site is blocked** sets, for the whole mode, whether you see that you're locked in or are redirected to a site or page you choose, which itself stays open.
+
 The minutes are the time you spend on that site during that one lock-in. The next one starts again from zero, and your daily timers go on as usual. Changes to a mode are saved as you make them and count at once, even for an event that has already started. Only a lock-in started from the popup stays as it was.
 
 Each check downloads the whole calendar, so **How often to check**, under Google Calendar in the same panel, lets you choose for each device:
@@ -55,6 +60,13 @@ Each check downloads the whole calendar, so **How often to check**, under Google
 | **Light** | About every 15 minutes. Uses the least data |
 
 Deleting or shortening the event cancels or shortens the lock-in, even while it is running; a blocked page notices within about half a minute (two minutes on Light). A lock-in started from the popup can't be stopped early. It works on websites in the browser, not on phone apps.
+
+## Same settings on another device
+
+1. In the popup's settings, under **Other devices**, click **Copy my settings**, then the button. Send yourself the text, or scan the code with your phone and copy the text it shows.
+2. On the other device, paste it into **Paste settings here** in the same place. It says what is in it; click **Use these settings**.
+
+It brings everything: what you hide, picks, timers, delays, redirects, modes and, unless you untick it, your calendar. It replaces the settings of the sites in it, and leaves other sites alone. Sites whose settings are locked on that device don't change. With the calendar in it, the text lets anyone read your calendar, so keep it to yourself.
 
 ## Try it
 

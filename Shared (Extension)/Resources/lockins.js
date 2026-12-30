@@ -7,10 +7,11 @@
  *   lockins-page.js        blocks the page, or hides parts of it, when the plan says so
  *   lockins-popup.js       starts one now, sets up modes and the calendar
  *
- * storage.sync   lockinModes     [{ id, name, kind: "only" | "except", sites: ["reddit.com"], limits, events }], the first is the usual one
+ * storage.sync   lockinModes     [{ id, name, kind: "only" | "except", sites: ["reddit.com"], limits, events, to }], the first is the usual one
  *                                `events`: names of events that start it, instead of its own name
+ *                                `to`: where to go instead of a site it blocks
  * storage.local  lockinCalendar  { url, events: [{ id, title, start, end }], checkedAt, error, big }
- *                lockinPlan      { list: [{ id, title, name, kind, sites, limits, start, end }], checkedAt }
+ *                lockinPlan      { list: [{ id, title, name, kind, sites, limits, to, start, end }], checkedAt }
  *                lockinPace      how often this device looks at the calendar: a name in PACES
  *                `lockinUse:${id} ${site}`  { seconds, at }, time spent on a site with a limit during one lock-in
  *
@@ -312,7 +313,23 @@ globalThis.LockIns = (function () {
     }
 
     /** What a lock-in keeps of its mode. */
-    const rulesOf = ({ name, kind, sites, limits }) => ({ name, kind, sites, ...(limits && { limits }) });
+    const rulesOf = ({ name, kind, sites, limits, to }) => ({ name, kind, sites, ...(limits && { limits }), ...(to && { to }) });
+
+    /** "docs.google.com/document/u/0" from any way of writing it; null when it is no address. */
+    function readAddress(text) {
+        const typed = String(text || '').trim();
+        if (!typed || typed.length > 2000) return null;
+        try {
+            const url = new URL(/^https?:\/\//i.test(typed) ? typed : `https://${typed}`);
+            if (!readSite(url.hostname) || !url.hostname.includes('.')) return null;
+            return (url.protocol === 'http:' ? url.href : url.href.slice('https://'.length)).replace(/^([^/]+)\/$/, '$1');
+        } catch (e) { return null; }
+    }
+    /** The site an address is about when it is a whole site rather than one page of it, or null. */
+    function siteOfAddress(address) {
+        const url = new URL(/^https?:/i.test(address) ? address : `https://${address}`);
+        return url.pathname === '/' && !url.search ? readSite(url.hostname) : null;
+    }
 
     /** Only what makes sense of `limits` from another device, for these sites; undefined when that is nothing. */
     function readLimits(limits, sites) {
@@ -330,19 +347,40 @@ globalThis.LockIns = (function () {
         return Object.keys(good).length ? good : undefined;
     }
 
+    /** Only what makes sense of modes from another device; undefined when that is nothing. */
+    function cleanModes(list) {
+        const good = (Array.isArray(list) ? list : []).filter(m => m && typeof m.name === 'string' && nameKey(m.name) && Array.isArray(m.sites)).slice(0, 50).map((m, i) => {
+            const sites = [...new Set(m.sites.map(readSite).filter(Boolean))];
+            const limits = readLimits(m.limits, sites);
+            const events = readEvents(m.events);
+            const to = readAddress(m.to);
+            return { id: typeof m.id === 'string' && /^\w{1,20}$/.test(m.id) ? m.id : `m${i}`, name: m.name.slice(0, 30), kind: m.kind === 'except' ? 'except' : 'only', sites, ...(limits && { limits }), ...(events.length && { events }), ...(to && { to }) };
+        }).filter((m, i, all) => (m.sites.length || m.kind === 'except') && all.findIndex(o => o.id === m.id) === i);
+        return good.length ? good : undefined;
+    }
+
     const readModes = stored => (Array.isArray(stored) && stored.length ? stored : DEFAULT_MODES);
 
     /** Whether "www.reddit.com" is part of the site "reddit.com". */
     const covers = (site, host) => host === site || host.endsWith(`.${site}`) || (site === 'x.com' && /(^|\.)twitter\.com$/.test(host));
 
-    /** What a lock-in does to a page: null for nothing, or { site, after } or { site, hide, names }. */
+    /**
+     * What a lock-in does to a page: null for nothing, or { site, after, to } or
+     * { site, hide, names }. `to` is where to go instead of being blocked.
+     */
     function ruleFor(entry, hostname) {
         const host = hostname.toLowerCase().replace(/\.$/, '');
         // With both google.com and docs.google.com listed, the closer one counts.
         const [site] = entry.sites.filter(s => covers(s, host)).sort((a, b) => b.length - a.length);
         const limit = site && entry.limits && entry.limits[site];
-        if (limit) return { site, ...limit };
-        return (entry.kind === 'except') === !site ? { site: site || host, after: 0 } : null;
+        if (limit && limit.hide) return { site, ...limit };
+        if (!limit && (entry.kind === 'except') !== !site) return null;
+        const rule = { site: site || host, after: limit ? limit.after : 0 };
+        if (!entry.to) return rule;
+        // Where it sends you stays open, unless that is one of the sites it blocks.
+        const target = siteOfAddress(entry.to);
+        if (!target || !covers(target, host)) return { ...rule, to: entry.to };
+        return site ? rule : null;
     }
 
     const useKey = (entry, site) => `lockinUse:${entry.id} ${site}`;
@@ -378,5 +416,5 @@ globalThis.LockIns = (function () {
     /** "18:00", or "18:00 tomorrow"; midnight tonight still counts as today. */
     const until = (ms, now) => (day(ms - 1, now) === 'today' ? clock(ms) : `${clock(ms)} ${day(ms, now)}`);
 
-    return { DEFAULT_MODES, PACES, readPace, readCalendar, readSite, readSites, readModes, readLimits, readEvents, eventsOf, nameKey, rulesOf, modeFor, makePlan, startedHere, covers, ruleFor, useKey, under, ahead, clock, day, until };
+    return { DEFAULT_MODES, PACES, readPace, readCalendar, readSite, readSites, readModes, readLimits, readAddress, siteOfAddress, cleanModes, readEvents, eventsOf, nameKey, rulesOf, modeFor, makePlan, startedHere, covers, ruleFor, useKey, under, ahead, clock, day, until };
 })();

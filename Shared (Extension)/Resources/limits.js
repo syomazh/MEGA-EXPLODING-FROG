@@ -2,7 +2,7 @@
  * What timers.js and lockins-page.js share: hiding parts of a page, and saying
  * how long is left, as a number on the toolbar icon and as short notes.
  *
- * Runs after content.js, screen.js and frog.js, and adds to their `focusPage`.
+ * Runs after content.js, screen.js, frog.js and time-left.js, and adds to their `focusPage`.
  */
 (function () {
     const page = globalThis.focusPage;
@@ -105,6 +105,8 @@
         for (const [marks, ours] of [[NOTE_AT.site, l => l.site], [NOTE_AT.part, l => !l.site]]) {
             for (const mark of marks) {
                 const due = limits.filter(ours).filter(passed(mark));
+                // The time-left sign says it already.
+                if (due.length && marks === NOTE_AT.site && page.timeLeft.isShown()) continue;
                 if (due.length) return page.screen.note(describe(due, mark));
             }
         }

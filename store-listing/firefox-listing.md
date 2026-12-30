@@ -27,7 +27,7 @@ Hide the parts of websites that waste your time.
 Hide the distracting parts of YouTube, Instagram, Facebook, X, Reddit, LinkedIn, Google and WhatsApp Web: feeds, Shorts, Reels, comments and more. On any other site, pick whatever you want gone.
 
 **Set timers**
-Hide Reels after 10 minutes and block the whole site after 20. Every item can have its own timer, and they start over at midnight. When time runs out, a frog walks up and blows it away (you can turn that off).
+Hide Reels after 10 minutes and block the whole site after 20, or get redirected somewhere better. Every item can have its own timer, and they start over at midnight. When time runs out, a frog walks up and blows it away (you can turn that off). A small sign on the page can show the time left.
 
 **Lock in**
 Block a set of sites, or everything except a few, for as long as you choose. Or keep a site open and only hide parts of it, right away or after some minutes. Start now, or connect Google Calendar and add an event called "lock in", or named after one of your modes. It starts and ends by itself on every device you set up. Delete the event and it stops.

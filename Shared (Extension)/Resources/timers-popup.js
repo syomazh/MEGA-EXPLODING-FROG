@@ -6,13 +6,18 @@
 document.addEventListener('DOMContentLoaded', function () {
     const TEXT = {
         siteName: 'Time limit',
-        siteTitle: 'Block the whole site after a time',
-        siteBefore: 'Block the site after',
+        siteTitle: 'Block or redirect the whole site after a time',
+        siteBefore: 'After',
+        block: 'Block the site',
+        redirect: 'Redirect to…',
+        rightAway: 'Set 0 to redirect right away.',
+        sameSite: 'That is this site. Type another one, or a page like /feed/subscriptions.',
         itemBefore: 'Hide after',
         up: 'Time’s up',
         left: minutes => `${minutes} min left`,
         locked: 'Settings are locked, so you can only make this shorter.',
         lockedItem: 'Settings are locked',
+        showLeft: 'Show the time left on the page',
         updated: 'MEGA EXPLODING FROG was updated. Restart it to finish.',
         restart: 'Restart',
     };
@@ -27,6 +32,8 @@ document.addEventListener('DOMContentLoaded', function () {
     let picks = [];
     let use = null;
     let locked = false;
+    let redirecting = false; // the site redirects right away (popup.js and content.js do that one)
+    let showLeft = false; // the time-left sign on this site (time-left.js)
     let editor = null; // { key, el }
     let siteCard = null;
 
@@ -43,8 +50,12 @@ document.addEventListener('DOMContentLoaded', function () {
     const get = key => (key.length === 1 ? rules.site : (rules[key[0]] || {})[key[1]]) || 0;
 
     function set(key, minutes, name) {
-        const next = { site: rules.site || 0, items: { ...rules.items }, picks: { ...rules.picks }, names: { ...rules.names } };
-        if (key.length === 1) next.site = minutes;
+        const next = { site: rules.site || 0, ...(rules.redirect && { redirect: true }), items: { ...rules.items }, picks: { ...rules.picks }, names: { ...rules.names } };
+        if (key.length === 1) {
+            next.site = minutes;
+            if (minutes && name === 'redirect') next.redirect = true;
+            else delete next.redirect;
+        }
         else if (minutes) next[key[0]][key[1]] = minutes;
         else delete next[key[0]][key[1]];
         // The page can't see the popup's labels, so keep the names it may need.
@@ -65,6 +76,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function stateText(key) {
         const minutes = get(key);
+        if (!minutes && key[0] === 'site' && redirecting) return 'Redirects';
         if (!minutes) return '';
         const left = Math.ceil(minutes - usedSeconds() / 60);
         if (left <= 0) return TEXT.up;
@@ -75,6 +87,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function closeEditor() {
         if (!editor) return;
+        const details = editor.el.querySelector('#redirect-details');
+        if (details) document.getElementById('redirect-toggle-row').append(details); // popup.js looks after it
         editor.el.remove();
         editor.button.setAttribute('aria-expanded', 'false');
         editor.button.classList.remove('is-editing');
@@ -87,7 +101,8 @@ document.addEventListener('DOMContentLoaded', function () {
         if (again) return;
 
         const current = get(key);
-        const held = locked && current > 0;
+        const isSite = key[0] === 'site';
+        const held = locked && (current > 0 || (isSite && redirecting));
         const el = document.createElement('div');
         el.className = 'feature-panel timer-editor';
 
@@ -98,28 +113,32 @@ document.addEventListener('DOMContentLoaded', function () {
         input.inputMode = 'numeric';
         input.min = '1';
         input.max = String(held ? current : MAX_MINUTES);
-        input.value = String(current || (key[0] === 'site' ? 20 : 10));
+        input.value = String(current || (isSite && redirecting ? 0 : isSite ? 20 : 10));
         input.className = 'shadcn-input compact-seconds-input timer-minutes';
         input.setAttribute('aria-label', `${key[0] === 'site' ? TEXT.siteBefore : TEXT.itemBefore} this many minutes a day`);
         line.append(key[0] === 'site' ? TEXT.siteBefore : TEXT.itemBefore, input, 'min a day');
 
         const note = document.createElement('p');
         note.className = 'timer-note';
+        const action = isSite ? whenUp(held) : null;
+        const goes = () => !!action && action.choice.value === 'redirect';
         const describe = () => {
             const used = Math.floor(usedSeconds() / 60);
             note.textContent = held ? TEXT.locked
-                : `${window.siteHasTimers() ? `${used} min used on ${host} today. ` : 'Counting starts when you set it. '}Starts over at midnight.`;
+                : `${window.siteHasTimers() ? `${used} min used on ${host} today. ` : 'Counting starts when you set it. '}Starts over at midnight.${goes() ? ` ${TEXT.rightAway}` : ''}`;
+            input.min = goes() ? '0' : '1';
+            el.classList.toggle('is-right-away', goes() && Number(input.value) === 0);
         };
         describe();
 
         const actions = document.createElement('div');
         actions.className = 'feature-panel-actions';
-        if (current && !held) {
+        if ((current || (isSite && redirecting)) && !held) {
             const off = document.createElement('button');
             off.type = 'button';
             off.className = 'feature-panel-off';
             off.textContent = 'Turn off';
-            off.addEventListener('click', () => { closeEditor(); set(key, 0); button.focus(); });
+            off.addEventListener('click', () => { closeEditor(); if (isSite) redirectRightAway(false); set(key, 0); button.focus(); });
             actions.append(off);
         }
         const done = document.createElement('button');
@@ -128,29 +147,112 @@ document.addEventListener('DOMContentLoaded', function () {
         done.textContent = 'Set';
         const commit = () => {
             const minutes = Math.round(Number(input.value));
-            if (!(minutes >= 1 && minutes <= Number(input.max))) {
+            if (input.value === '' || !(minutes >= Number(input.min) && minutes <= Number(input.max))) {
                 input.classList.add('is-invalid');
                 input.focus();
                 input.select();
                 return;
             }
+            if (goes() && !held && !action.isGood()) return;
+            const how = goes() ? 'redirect' : button.timerName;
             closeEditor();
-            set(key, minutes, button.timerName);
+            if (isSite) redirectRightAway(how === 'redirect' && minutes === 0);
+            set(key, minutes, how);
             if (beforeSet) beforeSet();
         };
         done.addEventListener('click', commit);
-        input.addEventListener('input', () => input.classList.remove('is-invalid'));
+        input.addEventListener('input', () => { input.classList.remove('is-invalid'); describe(); });
+        if (action) action.choice.addEventListener('change', () => { action.follow(); describe(); });
         input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); commit(); } });
         actions.append(done);
 
-        el.append(line, note, actions);
+        el.append(line, ...(isSite ? [action.el] : []), note, ...(isSite ? [showLeftSwitch()] : []), actions);
         place(el);
+        if (action) action.follow(true);
         editor = { button, el, describe };
         button.setAttribute('aria-expanded', 'true');
         button.classList.add('is-editing');
         input.focus();
         input.select();
         el.scrollIntoView({ block: 'nearest' });
+    }
+
+    /** The hidden switch in popup.js, which saves it and knows about locked settings. */
+    function redirectRightAway(on) {
+        const toggle = document.getElementById('redirectToggle');
+        redirecting = on;
+        if (!toggle || toggle.checked === on) return;
+        toggle.checked = on;
+        toggle.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    /** Block or redirect, and where to: the field is popup.js's own, borrowed while this is open. */
+    function whenUp(held) {
+        const details = document.getElementById('redirect-details');
+        const field = document.getElementById('redirectUrl');
+        const choice = document.createElement('select');
+        choice.className = 'shadcn-input';
+        choice.setAttribute('aria-label', 'When the time is up');
+        choice.append(new Option(TEXT.block, 'block'), new Option(TEXT.redirect, 'redirect'));
+        choice.value = redirecting || rules.redirect ? 'redirect' : 'block';
+        choice.disabled = held || !details || !field;
+        const problem = document.createElement('p');
+        problem.className = 'redirect-loop-warning';
+        problem.setAttribute('role', 'alert');
+        problem.hidden = true;
+        const el = document.createElement('div');
+        el.className = 'timer-when-up';
+        el.append(choice, problem);
+        if (field) {
+            field.placeholder = 'wikipedia.org';
+            field.addEventListener('input', () => { problem.hidden = true; });
+        }
+        return {
+            el,
+            choice,
+            /** Shows the field for where to go only when it matters. */
+            follow(first) {
+                if (!details) return;
+                if (choice.value === 'redirect') {
+                    choice.after(details);
+                    if (!first && !field.value) field.focus();
+                } else document.getElementById('redirect-toggle-row').append(details);
+                problem.hidden = true;
+            },
+            isGood() {
+                const typed = field.value.trim();
+                const bare = h => h.replace(/^(www|m)\./, '');
+                let url = null;
+                try { url = new URL(/^(https?:\/\/|\/)/i.test(typed) ? typed : `https://${typed}`, `https://${host}`); } catch (e) { /* not an address */ }
+                const sameSite = !!url && bare(url.hostname) === bare(host) && url.pathname === '/' && !url.search;
+                if (typed && url && !sameSite && field.getAttribute('aria-invalid') !== 'true') {
+                    field.dispatchEvent(new Event('change')); // popup.js saves it
+                    return true;
+                }
+                if (sameSite) {
+                    problem.textContent = TEXT.sameSite;
+                    problem.hidden = false;
+                }
+                field.focus();
+                return false;
+            },
+        };
+    }
+
+    /** Counts at once, with or without a limit here: a lock-in can block the site too. */
+    function showLeftSwitch() {
+        const label = document.createElement('label');
+        label.className = 'timer-show-left';
+        const box = document.createElement('input');
+        box.type = 'checkbox';
+        box.checked = showLeft;
+        box.addEventListener('change', () => {
+            showLeft = box.checked;
+            if (showLeft) chrome.storage.sync.set({ [`${site}ShowTimeLeft`]: true });
+            else chrome.storage.sync.remove(`${site}ShowTimeLeft`);
+        });
+        label.append(box, TEXT.showLeft);
+        return label;
     }
 
     // --- Clocks beside the items ---
@@ -317,13 +419,15 @@ document.addEventListener('DOMContentLoaded', function () {
         host = parsed.hostname.replace(/^www\./, '');
         const useKey = `timerUse:${site}`;
         offerRestart();
-        const keys = { rules: `${site}Timers`, picks: `${site}CustomHiddenElements`, lock: `${site}SettingsLocked` };
+        const keys = { rules: `${site}Timers`, picks: `${site}CustomHiddenElements`, lock: `${site}SettingsLocked`, left: `${site}ShowTimeLeft`, redirect: `${site}RedirectStatus` };
 
         chrome.storage.sync.get(Object.values(keys), synced => {
             chrome.storage.local.get(useKey, local => {
                 rules = synced[keys.rules] || {};
                 picks = Array.isArray(synced[keys.picks]) ? synced[keys.picks] : [];
                 locked = synced[keys.lock] === true;
+                showLeft = synced[keys.left] === true;
+                redirecting = synced[keys.redirect] === true;
                 use = local[useKey] || null;
                 refresh();
                 // popup.js redraws the list of picks, builds the table and marks
@@ -342,6 +446,8 @@ document.addEventListener('DOMContentLoaded', function () {
             if (area === 'local' && changes[useKey]) use = changes[useKey].newValue || null;
             else if (area === 'sync') {
                 if (changes[keys.lock]) { locked = changes[keys.lock].newValue === true; closeEditor(); }
+                if (changes[keys.redirect]) redirecting = changes[keys.redirect].newValue === true;
+                if (changes[keys.left]) showLeft = changes[keys.left].newValue === true;
                 if (changes[keys.rules]) rules = changes[keys.rules].newValue || {};
                 if (changes[keys.picks]) {
                     const before = picks;
@@ -356,5 +462,7 @@ document.addEventListener('DOMContentLoaded', function () {
     chrome.tabs.query({ active: true, currentWindow: true }, tabs => {
         if (chrome.runtime.lastError || !tabs || !tabs[0] || !tabs[0].url) return;
         try { start(tabs[0].url); } catch (e) { /* not a website */ }
+        // So that a countdown on the page waits while this is open (screen.js).
+        chrome.tabs.connect(tabs[0].id, { name: 'popup' }).onDisconnect.addListener(() => { void chrome.runtime.lastError; });
     });
 });

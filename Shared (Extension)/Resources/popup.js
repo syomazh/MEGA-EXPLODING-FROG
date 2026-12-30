@@ -1893,7 +1893,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const HOURGLASS_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22"/><path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"/></svg>';
 
         /**
-         * Greyscale, Delay and Redirect as three cards. The cards drive the
+         * Greyscale and Delay as cards; Redirect is part of the time limit (timers-popup.js). The cards drive the
          * same checkboxes and inputs as before (their rows stay in the DOM,
          * visually hidden), so saving, locking and the redirect-loop check are
          * unchanged.
@@ -1908,8 +1908,6 @@ document.addEventListener('DOMContentLoaded', function () {
             const delayToggle = document.getElementById('accessDelayToggle');
             const redirectToggle = document.getElementById('redirectToggle');
             const secondsInput = document.getElementById('accessDelaySeconds');
-            const redirectDetails = document.getElementById('redirect-details');
-            const urlInput = document.getElementById('redirectUrl');
             if (!grayscaleToggle || !delayToggle || !redirectToggle) return;
 
             ['grayscale-toggle-row', 'access-delay-toggle-row', 'redirect-toggle-row'].forEach(function (id) {
@@ -1945,10 +1943,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
             const cards = {
                 grayscale: makeCard('grayscale', 'Greyscale', 'Turn the site greyscale', '<img src="images/feature-greyscale.svg" alt="">'),
-                delay: makeCard('delay', 'Delay', 'Wait before the site opens', HOURGLASS_ICON),
-                redirect: makeCard('redirect', 'Redirect', 'Go to another page instead', '<img src="images/redirect-arrow.svg" alt="">')
+                delay: makeCard('delay', 'Delay', 'Wait before the site opens', HOURGLASS_ICON)
             };
-            const toggles = { grayscale: grayscaleToggle, delay: delayToggle, redirect: redirectToggle };
+            const toggles = { grayscale: grayscaleToggle, delay: delayToggle };
 
             function panelFooter(feature) {
                 const footer = document.createElement('div');
@@ -1986,20 +1983,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const oldSuffix = document.getElementById('access-delay-suffix');
             if (oldSuffix) oldSuffix.remove();
 
-            const redirectPanel = document.createElement('div');
-            redirectPanel.className = 'feature-panel';
-            redirectPanel.hidden = true;
-            const redirectTitle = document.createElement('label');
-            redirectTitle.className = 'feature-panel-title';
-            redirectTitle.id = 'redirect-panel-title';
-            redirectTitle.htmlFor = 'redirectUrl';
-            redirectTitle.textContent = 'Redirect to';
-            redirectPanel.appendChild(redirectTitle);
-            if (redirectDetails) redirectPanel.appendChild(redirectDetails);
-            redirectPanel.appendChild(panelFooter('redirect'));
-            panels.appendChild(redirectPanel);
-
-            const panelFor = { delay: delayPanel, redirect: redirectPanel };
+            const panelFor = { delay: delayPanel };
 
             /*
              * Safari on macOS draws a newly shown panel before its popover has grown
@@ -2034,7 +2018,6 @@ document.addEventListener('DOMContentLoaded', function () {
                     cards[key].classList.toggle('is-editing', key === feature);
                     cards[key].setAttribute('aria-expanded', key === feature ? 'true' : 'false');
                 });
-                if (feature === 'redirect' && urlInput && !urlInput.value) urlInput.focus();
                 if (feature === 'delay' && secondsInput) secondsInput.focus();
             }
 
@@ -2044,15 +2027,10 @@ document.addEventListener('DOMContentLoaded', function () {
                 toggle.dispatchEvent(new Event('change', { bubbles: true }));
             }
 
-            function shortDestination(url) {
-                return String(url || '').replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/$/, '');
-            }
-
             function sync() {
                 const lockedRows = {
                     grayscale: document.getElementById('grayscale-toggle-row'),
-                    delay: document.getElementById('access-delay-toggle-row'),
-                    redirect: document.getElementById('redirect-toggle-row')
+                    delay: document.getElementById('access-delay-toggle-row')
                 };
                 Object.keys(cards).forEach(function (key) {
                     const on = toggles[key].checked;
@@ -2064,10 +2042,6 @@ document.addEventListener('DOMContentLoaded', function () {
                     let state = 'Off';
                     if (on && key === 'grayscale') state = 'On';
                     if (on && key === 'delay') state = `${secondsInput ? secondsInput.value : 10} sec`;
-                    if (on && key === 'redirect') {
-                        const dest = urlInput ? shortDestination(urlInput.value.trim()) : '';
-                        state = dest || 'Set up';
-                    }
                     const stateEl = card.querySelector('.feature-card-state');
                     stateEl.textContent = state;
                     stateEl.title = state;
@@ -2087,19 +2061,17 @@ document.addEventListener('DOMContentLoaded', function () {
                     set: function (v) { desc.set.call(this, v); sync(); }
                 });
             }
-            [grayscaleToggle, delayToggle, redirectToggle].forEach(function (t) {
+            [grayscaleToggle, delayToggle].forEach(function (t) {
                 watch(t, 'checked');
                 t.addEventListener('change', sync);
             });
             watch(secondsInput, 'value');
-            watch(urlInput, 'value');
             if (secondsInput) secondsInput.addEventListener('input', sync);
-            if (urlInput) urlInput.addEventListener('input', sync);
 
             cards.grayscale.addEventListener('click', function () {
                 setToggle(grayscaleToggle, !grayscaleToggle.checked);
             });
-            ['delay', 'redirect'].forEach(function (key) {
+            ['delay'].forEach(function (key) {
                 cards[key].addEventListener('click', function () {
                     if (!toggles[key].checked) {
                         setToggle(toggles[key], true);

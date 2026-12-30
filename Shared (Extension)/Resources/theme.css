@@ -619,6 +619,51 @@ button[id$="AddElementButton"].active:hover {
     color: var(--t-muted);
 }
 
+.timer-when-up {
+    display: grid;
+    gap: 6px;
+    margin: 8px 0 0;
+}
+
+.timer-when-up .shadcn-input {
+    width: 100%;
+    height: auto;
+    padding: 6px 8px;
+}
+
+.timer-when-up .redirect-url-input {
+    font-family: var(--font-body) !important;
+    font-size: 14px !important;
+}
+
+/* popup.js hides it while the site doesn't redirect right away */
+.timer-when-up > .redirect-details {
+    display: block !important;
+    margin: 0;
+}
+
+.timer-when-up .redirect-help,
+.timer-editor:not(.is-right-away) .redirect-all-pages {
+    display: none !important;
+}
+
+.timer-show-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 10px 0 0;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.timer-show-left input {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: var(--t-blue);
+}
+
 .timer-stale {
     margin: 0 0 12px;
 }
@@ -923,6 +968,48 @@ button[id$="AddElementButton"].active:hover {
     width: 100%;
     max-width: 260px;
     margin: 0 auto;
+}
+
+/* Settings from another device (share-popup.js) */
+#share-place,
+.share-paste,
+.share-found {
+    display: grid;
+    justify-items: start;
+    gap: 8px;
+    font-size: 14px;
+    text-align: left;
+}
+
+#share-place > div,
+.share-paste > textarea {
+    box-sizing: border-box;
+    width: 100%;
+}
+
+.share-found:empty {
+    display: none;
+}
+
+#share-place p,
+.share-found p {
+    margin: 0;
+}
+
+.share-choice {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.share-choice input {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin: 1px 0 0;
+    accent-color: var(--t-blue);
 }
 
 .lockin-panel summary {
@@ -1446,6 +1533,10 @@ button[id$="AddElementButton"].active:hover {
     .lockin-link,
     .lockin-mode,
     .lockin-panel .shadcn-input {
+        font-size: 16px;
+    }
+
+    .share-paste > textarea {
         font-size: 16px;
     }
 
