@@ -5,18 +5,19 @@
  */
 document.addEventListener('DOMContentLoaded', function () {
     const TEXT = {
-        siteName: 'Back to the stable',
+        siteName: 'Time limit',
         siteTitle: 'Block the whole site after a time',
         siteBefore: 'Block the site after',
         itemBefore: 'Hide after',
         up: 'Time’s up',
         left: minutes => `${minutes} min left`,
-        locked: 'The stable is locked, so you can only make this shorter.',
-        lockedItem: 'The stable is locked',
-        updated: 'This horse was updated. Restart it to finish.',
+        locked: 'Settings are locked, so you can only make this shorter.',
+        lockedItem: 'Settings are locked',
+        updated: 'Mega Exploding Frog was updated. Restart it to finish.',
         restart: 'Restart',
     };
-    const CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+    const CLOCK = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+    const drawClock = () => document.importNode(new DOMParser().parseFromString(CLOCK, 'image/svg+xml').documentElement, true);
     const MAX_MINUTES = 1440;
 
     let site = null;
@@ -182,7 +183,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const blocked = !!row && row.classList.contains('lock-protected');
         button.classList.toggle('is-set', !!text);
         if (text) button.textContent = text;
-        else button.innerHTML = CLOCK;
+        else button.replaceChildren(drawClock());
         button.disabled = blocked;
         button.title = blocked ? TEXT.lockedItem : text ? `Hides after ${get(button.timerKey)} min a day` : 'Hide after a time';
         button.setAttribute('aria-label', `Timer for ${button.timerName}${text ? `: ${text}` : ''}`);
@@ -233,7 +234,14 @@ document.addEventListener('DOMContentLoaded', function () {
         siteCard.dataset.feature = 'timer';
         siteCard.title = TEXT.siteTitle;
         siteCard.setAttribute('aria-expanded', 'false');
-        siteCard.innerHTML = `<span class="feature-card-name">${TEXT.siteName}</span><span class="feature-card-foot"><span class="feature-card-state">Off</span><span class="feature-tile">${CLOCK}</span></span>`;
+        const span = (className, ...inside) => {
+            const el = document.createElement('span');
+            el.className = className;
+            el.append(...inside);
+            return el;
+        };
+        siteCard.append(span('feature-card-name', TEXT.siteName),
+            span('feature-card-foot', span('feature-card-state', 'Off'), span('feature-tile', drawClock())));
         siteCard.addEventListener('click', () => {
             panels.querySelectorAll('.feature-panel:not([hidden]):not(.timer-editor) .feature-panel-done').forEach(b => b.click());
             openEditor(['site'], siteCard, el => panels.append(el));
@@ -284,6 +292,9 @@ document.addEventListener('DOMContentLoaded', function () {
         fetch(chrome.runtime.getURL('manifest.json')).then(r => r.json()).then(onDisk => {
             const scroll = document.querySelector('.popup-main-scroll');
             if (onDisk.version === chrome.runtime.getManifest().version || !scroll) return;
+            // With another ID it would come back as a second extension beside this one.
+            const id = manifest => ((manifest.browser_specific_settings || {}).gecko || {}).id;
+            if (id(onDisk) !== id(chrome.runtime.getManifest())) return;
             const note = document.createElement('div');
             note.className = 'page-needs-reload timer-stale';
             note.setAttribute('role', 'status');

@@ -306,7 +306,7 @@ document.addEventListener('DOMContentLoaded', function () {
             // no "we count" line and no "How we count" details.
             if (chrome.runtime.getURL('').startsWith('moz-extension://')) {
                 const lead = document.getElementById('eula-privacy-lead');
-                if (lead) lead.textContent = 'Everything stays in your browser. It is a horse.';
+                if (lead) lead.textContent = 'Everything stays in your browser.';
                 const details = document.getElementById('eula-how-we-count');
                 if (details) details.style.display = 'none';
             }
@@ -331,7 +331,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (checkbox) checkbox.removeEventListener('change', onCheckboxChange);
                 const originalText = continueBtn.textContent;
                 continueBtn.disabled = true;
-                continueBtn.textContent = 'Galloping…';
+                continueBtn.textContent = 'Continuing…';
                 const toSet = {};
                 toSet[EULA_STORAGE_KEY] = {
                     acceptedRevision: CURRENT_EULA_REVISION,
@@ -381,7 +381,7 @@ document.addEventListener('DOMContentLoaded', function () {
         let isSettingsLocked = false;
         let protectedHiddenAtLock = new Set();
         let unlockWaitTime = 10;
-        const DEFAULT_UNLOCK_WAIT_TEXT = "Hold your horses. What did you come here for?";
+        const DEFAULT_UNLOCK_WAIT_TEXT = "What did you come here for?";
         let unlockWaitText = DEFAULT_UNLOCK_WAIT_TEXT;
 
         function resolveUnlockWaitText(raw) {
@@ -624,7 +624,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
             unlockedIcon.style.display = isSettingsLocked ? 'none' : 'block';
             lockedIcon.style.display = isSettingsLocked ? 'block' : 'none';
-            lockBtn.title = isSettingsLocked ? 'Unlock the stable' : 'Lock the stable';
+            lockBtn.title = isSettingsLocked ? 'Unlock settings' : 'Lock settings';
             lockBtn.setAttribute('aria-label', lockBtn.title);
             lockBtn.setAttribute('aria-pressed', isSettingsLocked ? 'true' : 'false');
 
@@ -651,7 +651,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 row.classList.toggle('lock-protected', locked);
                 if (removeButton) {
                     removeButton.disabled = locked;
-                    removeButton.title = locked ? 'The stable is locked' : 'Remove';
+                    removeButton.title = locked ? 'Settings are locked' : 'Remove';
                 }
             });
         }
@@ -912,11 +912,11 @@ document.addEventListener('DOMContentLoaded', function () {
                         <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
                     </svg>
                 </div>
-                <h3 id="lock-start-title">Lock the stable door?</h3>
-                <p class="lock-start-message">Everything you’ve hidden stays hidden until you unlock the stable, and unlocking takes <strong>${waitLabel}</strong>.</p>
-                <button type="button" id="accept-lock-start" class="lock-start-primary-btn">Lock the stable</button>
-                <button type="button" id="cancel-lock-start" class="lock-start-secondary-btn">Neigh</button>
-                <p class="lock-start-footer">Change the wait time in the <button type="button" id="lock-start-settings-link" class="lock-start-settings-link">Tack room</button>.</p>`;
+                <h3 id="lock-start-title">Lock your settings?</h3>
+                <p class="lock-start-message">Everything you’ve hidden stays hidden until you unlock your settings, and unlocking takes <strong>${waitLabel}</strong>.</p>
+                <button type="button" id="accept-lock-start" class="lock-start-primary-btn">Lock settings</button>
+                <button type="button" id="cancel-lock-start" class="lock-start-secondary-btn">Not now</button>
+                <p class="lock-start-footer">Change the wait time in <button type="button" id="lock-start-settings-link" class="lock-start-settings-link">Settings</button>.</p>`;
 
             overlay.appendChild(dialog);
             document.body.appendChild(overlay);
@@ -986,7 +986,7 @@ document.addEventListener('DOMContentLoaded', function () {
             document.getElementById('accept-lock-start').addEventListener('click', function () {
                 closeDialog();
                 onConfirm();
-                showToast(`Stable locked. To change anything, click the lock again and wait ${waitLabel}.`);
+                showToast(`Settings locked. To change anything, click the lock again and wait ${waitLabel}.`);
             });
             cancelBtn.addEventListener('click', closeDialog);
             settingsBtn.addEventListener('click', function (e) {
@@ -1252,7 +1252,7 @@ document.addEventListener('DOMContentLoaded', function () {
             lockBtn.addEventListener('click', function () {
                 if (!isSettingsLocked) {
                     if (!hasSomethingToLock()) {
-                        showToast('The stable is empty. Hide something or turn on one of the settings at the top, then lock it.');
+                        showToast('Nothing to lock yet. Hide something or turn on one of the settings at the top, then lock it.');
                         return;
                     }
                     const waitSecs = clampSecondsField(unlockWaitTime);
@@ -1291,7 +1291,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (addButton) {
                     isSelectionModeActive = false;
                     addButton.classList.remove('active');
-                    addButton.textContent = 'Lasso…';
+                    addButton.textContent = 'Pick…';
                 }
             }
         });
@@ -1412,7 +1412,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         function showEditDialog(siteIdentifier, selector, name, onSave, options) {
             options = options || {};
-            const dialogTitle = options.title || 'Edit catch';
+            const dialogTitle = options.title || 'Edit pick';
             const saveLabel = options.saveLabel || 'Save';
             const showRemove = typeof options.onRemove === 'function' && !options.selectorLocked;
 
@@ -1937,9 +1937,9 @@ document.addEventListener('DOMContentLoaded', function () {
             }
 
             const cards = {
-                grayscale: makeCard('grayscale', 'Dapple grey', 'Greyscale', '<img src="images/feature-greyscale.svg" alt="">'),
-                delay: makeCard('delay', 'Hold your horses', 'Delay', HOURGLASS_ICON),
-                redirect: makeCard('redirect', 'Trot elsewhere', 'Redirect', '<img src="images/horseshoe.svg" alt="">')
+                grayscale: makeCard('grayscale', 'Greyscale', 'Turn the site greyscale', '<img src="images/feature-greyscale.svg" alt="">'),
+                delay: makeCard('delay', 'Delay', 'Wait before the site opens', HOURGLASS_ICON),
+                redirect: makeCard('redirect', 'Redirect', 'Go to another page instead', '<img src="images/redirect-arrow.svg" alt="">')
             };
             const toggles = { grayscale: grayscaleToggle, delay: delayToggle, redirect: redirectToggle };
 
@@ -1969,7 +1969,7 @@ document.addEventListener('DOMContentLoaded', function () {
             delayPanel.hidden = true;
             const delayLine = document.createElement('div');
             delayLine.className = 'feature-panel-line';
-            delayLine.appendChild(document.createTextNode('Hold for'));
+            delayLine.appendChild(document.createTextNode('Delay by'));
             if (secondsInput) delayLine.appendChild(secondsInput);
             delayLine.appendChild(document.createTextNode('sec'));
             delayPanel.appendChild(delayLine);
@@ -1986,7 +1986,7 @@ document.addEventListener('DOMContentLoaded', function () {
             redirectTitle.className = 'feature-panel-title';
             redirectTitle.id = 'redirect-panel-title';
             redirectTitle.htmlFor = 'redirectUrl';
-            redirectTitle.textContent = 'Trot to';
+            redirectTitle.textContent = 'Redirect to';
             redirectPanel.appendChild(redirectTitle);
             if (redirectDetails) redirectPanel.appendChild(redirectDetails);
             redirectPanel.appendChild(panelFooter('redirect'));
@@ -2546,7 +2546,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const redirectToCurrentSiteHeading = document.getElementById('redirect-to-current-site-heading');
             if (!toggle || !urlInput || !loopWarning || !redirectToCurrentSiteHeading) return;
 
-            redirectToCurrentSiteHeading.textContent = `Trots over to ${getPopupDisplayHost()}`;
+            redirectToCurrentSiteHeading.textContent = `Redirects to ${getPopupDisplayHost()}`;
 
             const urlKey = `${siteIdentifier}RedirectUrl`;
             const allPagesKey = `${siteIdentifier}RedirectAllPages`;
@@ -2625,7 +2625,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 const sameSite = raw.startsWith('/') || site(extractRedirectDestinationHost(raw)) === site(currentPageHostname);
                 const title = document.getElementById('redirect-panel-title');
                 const host = getPopupDisplayHost();
-                if (title) title.textContent = !raw ? 'Trot to' : sameSite ? `Trot from the ${host} home page to` : `Trot all of ${host} to`;
+                if (title) title.textContent = !raw ? 'Redirect to' : sameSite ? `Redirect from the ${host} home page to` : `Redirect all of ${host} to`;
                 allPagesRow.hidden = !sameSite;
             }
 
@@ -2768,7 +2768,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
                 const title = document.createElement('div');
                 title.className = 'hide-distractions-title';
-                title.textContent = 'Put blinkers on';
+                title.textContent = 'Hide distractions';
                 controls.prepend(title);
             }
 
@@ -2776,7 +2776,7 @@ document.addEventListener('DOMContentLoaded', function () {
             if (list) {
                 const picksHeading = document.createElement('h2');
                 picksHeading.className = 'your-picks-heading';
-                picksHeading.textContent = 'Lassoed';
+                picksHeading.textContent = 'Your picks';
                 list.insertAdjacentElement('beforebegin', picksHeading);
             }
             setupPopupTabOrder();
@@ -2833,7 +2833,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const addButton = currentPickButton();
             if (!addButton) return;
             addButton.classList.toggle('active', active);
-            addButton.textContent = active ? 'Lassoing…' : 'Lasso…';
+            addButton.textContent = active ? 'Click to hide' : 'Pick…';
         }
 
         /*
@@ -2852,7 +2852,7 @@ document.addEventListener('DOMContentLoaded', function () {
             note.className = 'page-needs-reload';
             note.setAttribute('role', 'status');
             const text = document.createElement('p');
-            text.textContent = 'Reload this page to let the horse in.';
+            text.textContent = 'Reload this page to use Mega Exploding Frog on it.';
             const button = document.createElement('button');
             button.type = 'button';
             button.textContent = 'Reload page';
@@ -2921,12 +2921,12 @@ document.addEventListener('DOMContentLoaded', function () {
                     if (isSelectionModeActive) {
                         isSelectionModeActive = false;
                         addButton.classList.remove('active');
-                        addButton.textContent = 'Lasso…';
+                        addButton.textContent = 'Pick…';
                         setActiveTabSelection(false);
                     } else {
                         isSelectionModeActive = true;
                         addButton.classList.add('active');
-                        addButton.textContent = 'Lassoing…';
+                        addButton.textContent = 'Click to hide';
                         setActiveTabSelection(true);
                     }
                 });
@@ -3031,7 +3031,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 currentURL = new URL(tab[0].url);
             } catch (e) {
                 console.warn("Invalid URL:", tab[0].url);
-                showUnsupportedPageMessage(`This horse can't run on this page (${tab[0].url.split('/')[0]}...).`);
+                showUnsupportedPageMessage(`Mega Exploding Frog can't run on this page (${tab[0].url.split('/')[0]}...).`);
                 return;
             }
 
@@ -3042,7 +3042,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
             // Extension pages aren't sites (Safari uses the extension UUID as hostname).
             if (/^(chrome|chrome-extension|moz-extension|safari-web-extension|about):/.test(currentURL.protocol)) {
-                showUnsupportedPageMessage('This horse only runs on websites. Open one and try again.');
+                showUnsupportedPageMessage('Mega Exploding Frog only runs on websites. Open one and try again.');
                 return;
             }
 
@@ -3109,7 +3109,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 });
 
             } else {
-                showUnsupportedPageMessage(`This horse can't go on this page (${currentURL.protocol}//...).`);
+                showUnsupportedPageMessage(`Mega Exploding Frog can't change this page (${currentURL.protocol}//...).`);
             }
 
             if (currentSiteIdentifier) {

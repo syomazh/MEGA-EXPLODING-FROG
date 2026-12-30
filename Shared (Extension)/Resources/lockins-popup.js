@@ -42,7 +42,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M9 15l2 2 4-4"/></svg>';
     const ORIGIN = 'https://calendar.google.com/*';
     const SETTINGS_URL = 'https://calendar.google.com/calendar/u/0/r/settings';
-    const SETUP = 'horse1'; // what the text for another device starts with
+    const SETUP = 'setup1'; // what the text for another device starts with
     const LENGTHS = [[30, '30 min'], [60, '1 hour'], [90, '1½ hours'], [120, '2 hours'], [180, '3 hours'], [240, '4 hours']];
     const LINE_BEFORE = 6 * 3600000;
 
@@ -341,7 +341,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const icons = document.getElementById('help-container');
         if (icons && !button) {
             button = h('button', { type: 'button', id: 'lockin-btn', className: 'header-icon-btn', title: TEXT.title, 'aria-label': TEXT.title, onclick: open });
-            button.innerHTML = ICON;
+            button.append(document.importNode(new DOMParser().parseFromString(ICON, 'image/svg+xml').documentElement, true));
             icons.prepend(button);
             return;
         }

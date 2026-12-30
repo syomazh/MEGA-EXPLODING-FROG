@@ -9,9 +9,9 @@
     globalThis.lockInsRunning = true;
 
     const TEXT = {
-        title: 'This horse is locked in',
+        title: 'You’re locked in',
         body: (name, until, site) => `${name} until ${until}. ${site} opens again after that.`,
-        caption: 'Blinkers on',
+        caption: 'Stay focused',
         soon: (site, minutes) => `Lock-in blocks ${site} in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`,
     };
     const NOTE_AT = 5; // minutes before

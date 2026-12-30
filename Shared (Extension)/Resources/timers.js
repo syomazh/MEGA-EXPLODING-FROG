@@ -19,13 +19,13 @@
     globalThis.timersRunning = true;
 
     const TEXT = {
-        title: 'This horse is done for today',
+        title: 'Time’s up for today',
         body: (minutes, site) => `You’ve had your ${minutes} ${minutes === 1 ? 'minute' : 'minutes'} on ${site}. It opens again at midnight.`,
-        caption: 'Back in the stable',
+        caption: 'Done for today',
         siteLeft: (minutes, site) => `${minutes} ${minutes === 1 ? 'minute' : 'minutes'} left on ${site}`,
         itemLeft: (what, minutes) => `${what} will hide in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`,
         andMore: (first, more) => `${first} and ${more} more`,
-        unnamed: 'Something you lassoed',
+        unnamed: 'Something you picked',
     };
 
     const site = page.site;

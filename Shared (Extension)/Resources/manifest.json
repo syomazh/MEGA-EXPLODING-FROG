@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
   "default_locale": "en",
-  "name": "Focused Ah Horse",
-  "description": "A horse that puts blinkers on distracting websites (YouTube, Instagram, Reddit and more).",
-  "version": "6.14.3",
+  "name": "Mega Exploding Frog",
+  "description": "Hides distractions on websites (YouTube, Instagram, Reddit and more).",
+  "version": "6.16.0",
   "icons": {
     "48": "images/icon-48.png",
     "96": "images/icon-96.png",
@@ -61,7 +61,7 @@
   "web_accessible_resources": [
     {
       "resources": [
-        "images/horse-calm.svg"
+        "images/mascot.svg"
       ],
       "matches": [
         "<all_urls>"
@@ -70,8 +70,8 @@
   ],
   "browser_specific_settings": {
     "gecko": {
-      "id": "focused-ah-horse@example.com",
-      "strict_min_version": "109.0",
+      "id": "mega-exploding-frog@syomazh.github.io",
+      "strict_min_version": "140.0",
       "data_collection_permissions": {
         "required": [
           "none"
@@ -79,7 +79,7 @@
       }
     },
     "gecko_android": {
-      "strict_min_version": "120.0"
+      "strict_min_version": "142.0"
     }
   }
 }

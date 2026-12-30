@@ -586,7 +586,7 @@
             s.lineHeight = '1.3';
             s.whiteSpace = 'nowrap';
             const action = document.createElement('span');
-            action.textContent = 'Click to lasso';
+            action.textContent = 'Click to select';
             action.style.fontWeight = '700';
             const exit = document.createElement('span');
             exit.textContent = 'Esc or';
@@ -662,7 +662,7 @@
             s.whiteSpace = 'nowrap';
             s.boxShadow = '0 8px 20px -6px rgba(0, 0, 0, 0.35)';
             const text = document.createElement('span');
-            text.textContent = 'Tap something to lasso it';
+            text.textContent = 'Tap something to select it';
             touchBar.appendChild(text);
             touchBar.appendChild(makePickerButton('Done', 'chip', () => stopSelecting(false)));
         }
@@ -1294,12 +1294,12 @@
             // No arrow: a page can't tell where the browser puts Focus's icon
             // (pinned, in the extensions menu, or Safari's own toolbar).
             const title = document.createElement('div');
-            title.textContent = `${onPage} ${onPage === 1 ? 'item' : 'items'} put out to pasture`;
+            title.textContent = `${onPage} ${onPage === 1 ? 'item' : 'items'} hidden on this page`;
             title.style.fontWeight = '700';
             const body = document.createElement('div');
             body.textContent = onPage === 1
-                ? 'Open Focused Ah Horse to rename it or bring it back.'
-                : 'Open Focused Ah Horse to rename them or bring them back.';
+                ? 'Open Mega Exploding Frog to rename it or bring it back.'
+                : 'Open Mega Exploding Frog to rename them or bring them back.';
             body.style.opacity = '0.85';
             // A click anywhere closes the note; the × only shows that it can.
             const text = document.createElement('div');
@@ -1755,7 +1755,7 @@
     function startAccessDelayGate(seconds, message) {
         const countdownSeconds = Math.max(5, Math.min(600, parseInt(seconds, 10) || 10));
         const trimmed = typeof message === 'string' ? message.trim() : '';
-        const delayMessage = trimmed || "Hold your horses. What did you come here for?";
+        const delayMessage = trimmed || "What did you come here for?";
         if (accessDelayActive) return;
         accessDelayActive = true;
         ensureAccessDelayCssInjected();
@@ -1778,7 +1778,7 @@
                 overlay.appendChild(messageEl);
 
                 const img = document.createElement('img');
-                img.src = chrome.runtime.getURL('images/horse-calm.svg');
+                img.src = chrome.runtime.getURL('images/mascot.svg');
                 img.alt = '';
                 img.setAttribute('aria-hidden', 'true');
 
@@ -2445,12 +2445,12 @@
 
     // --- Perform one-time initial setup, protected by the flag ---
     if (window.hasRun) {
-        console.log(`Focused Ah Horse listener re-established for: ${currentSiteIdentifier}. Page already initialized.`);
+        console.log(`Mega Exploding Frog listener re-established for: ${currentSiteIdentifier}. Page already initialized.`);
         return;
     }
     window.hasRun = true;
 
-    console.log(`Focused Ah Horse running on: ${currentSiteIdentifier}. (Detected Platform: ${currentPlatform || 'None'})`);
+    console.log(`Mega Exploding Frog running on: ${currentSiteIdentifier}. (Detected Platform: ${currentPlatform || 'None'})`);
 
     // Initial application of settings (polling will handle subsequent changes)
     if (currentPlatform) {

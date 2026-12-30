@@ -7,7 +7,7 @@
     const page = globalThis.focusPage;
     if (!page || page.screen) return;
 
-    const PICTURE = 'images/horse-calm.svg';
+    const PICTURE = 'images/mascot.svg';
     const NOTE_SECONDS = 6;
     const FIRST = ['lockin', 'timer']; // whose words show when both block
 
