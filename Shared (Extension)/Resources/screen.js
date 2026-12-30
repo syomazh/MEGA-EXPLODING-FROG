@@ -55,7 +55,7 @@
         figure.append(picture, caption);
         sheet.append(title, body, figure);
         root.append(style, sheet);
-        return { host, sheet, title, body, caption };
+        return { host, root, sheet, title, body, caption };
     }
 
     function update() {
@@ -71,7 +71,10 @@
             return;
         }
         if (!screen) {
-            screen = makeScreen();
+            const mine = makeScreen();
+            screen = mine;
+            // It blocks from now on, but may show only once the frog's bomb goes off (frog.js).
+            if (page.frog && page.frog.block(mine.root, () => { mine.sheet.style.visibility = ''; })) mine.sheet.style.visibility = 'hidden';
             page.createStyleElement('siteTimer', 'html, body { overflow: hidden !important; }');
             if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
             ['keydown', 'keypress', 'keyup'].forEach(t => window.addEventListener(t, stopKeys, true));

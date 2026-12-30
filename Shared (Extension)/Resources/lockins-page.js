@@ -1,17 +1,20 @@
 /*
- * Lock-ins, on the page: covers it while a lock-in blocks this site. It goes by
- * the plan in storage and its own clock, so it is on time without a connection.
- * See lockins.js.
+ * Lock-ins, on the page: covers it while a lock-in blocks this site, or hides
+ * parts of it, at once or after some minutes here. It goes by the plan in
+ * storage and its own clock, so it is on time without a connection. See
+ * lockins.js, and limits.js for what this shares with timers.
  */
 (function () {
     const page = globalThis.focusPage;
-    if (!page || !page.screen || globalThis.lockInsRunning) return;
+    if (!page || !page.hider || globalThis.lockInsRunning) return;
     globalThis.lockInsRunning = true;
 
     const TEXT = {
         title: 'You’re locked in',
         body: (name, until, site) => `${name} until ${until}. ${site} opens again after that.`,
+        bodyAfter: (minutes, until, site) => `You’ve had your ${minutes} ${minutes === 1 ? 'minute' : 'minutes'} on ${site} for this lock-in. It opens again at ${until}.`,
         caption: 'Stay focused',
+        unnamed: 'Something you picked',
         soon: (site, minutes) => `Lock-in blocks ${site} in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`,
     };
     const NOTE_AT = 5; // minutes before
@@ -20,22 +23,113 @@
     const ASK_EVERY_BLOCKED = 30;
     // A look is skipped if there was one this many seconds ago.
     const GAP = { soon: 3, back: 10, usual: 20 };
+    const SAVE_EVERY = 5; // seconds
     const site = location.hostname.replace(/^www\./, '');
+    const hider = page.hider('Lockin');
 
     let plan = { list: [], checkedAt: 0 };
-    let mine = [];      // the ones that block this site
+    let mine = [];      // the ones that do something here, each with its `rule`
     let noted = null;   // the start that was announced here
     let asked = 0;      // when this page last asked for a fresh look
 
     const alive = () => { try { return !!chrome.runtime.id; } catch (e) { return false; } };
 
+    // --- Minutes on this site, counted apart for each lock-in with a limit on it ---
+
+    const uses = new Map(); // storage key -> { saved, pending }; `saved` is null until storage has answered
+    const keyOf = e => LockIns.useKey(e, e.rule.site);
+    const isTimed = e => e.rule.after > 0 || Object.values(e.rule.hide || {}).some(minutes => minutes > 0);
+    function usedSeconds(e) {
+        const use = uses.get(keyOf(e));
+        return use ? (use.saved ? use.saved.seconds : 0) + use.pending : 0;
+    }
+
+    function readUses() {
+        const fresh = mine.filter(isTimed).map(keyOf).filter(key => !uses.has(key));
+        if (!fresh.length) return;
+        fresh.forEach(key => uses.set(key, { saved: null, pending: 0 }));
+        chrome.storage.local.get(fresh, result => {
+            fresh.forEach(key => { uses.get(key).saved = result[key] || { seconds: 0, at: 0 }; });
+            apply();
+        });
+    }
+
+    // One write and no read first, so it also gets through while the page is closing.
+    function saveUses() {
+        if (!alive()) return;
+        const now = Date.now();
+        const changed = {};
+        uses.forEach((use, key) => {
+            if (!use.pending || !use.saved || !mine.some(e => keyOf(e) === key)) return;
+            // Two windows showing the same site count once.
+            use.saved = { seconds: use.saved.seconds + Math.min(use.pending, Math.max(0, (now - use.saved.at) / 1000)), at: now };
+            use.pending = 0;
+            changed[key] = use.saved;
+        });
+        if (Object.keys(changed).length) chrome.storage.local.set(changed);
+    }
+
+    let lastTick = Date.now();
+    function count() {
+        const now = Date.now();
+        const elapsed = Math.min(2, (now - lastTick) / 1000);
+        lastTick = now;
+        const timed = LockIns.under(mine, now).filter(isTimed);
+        if (!timed.length || !page.isInUse()) return;
+        timed.forEach(e => { uses.get(keyOf(e)).pending += elapsed; });
+        page.noteIfClose(limits(timed), elapsed);
+        if (timed.some(e => uses.get(keyOf(e)).pending >= SAVE_EVERY)) saveUses();
+    }
+
+    // Parts that are hidden anyway need no warning.
+    let picks = [];
+    const PICKS_KEY = `${page.site}CustomHiddenElements`;
+    const isHiddenAnyway = part => {
+        const style = document.getElementById(part + 'Style');
+        return (!!style && !!style.textContent && style.textContent === cssSelectors[part + 'CssOff'])
+            || picks.some(p => (typeof p === 'string' ? p : p.selector) === part && p.enabled !== false);
+    };
+
+    /** What is still to come here, as limits.js wants it. */
+    function limits(list) {
+        return list.flatMap(e => {
+            const { rule } = e;
+            const used = usedSeconds(e);
+            const limit = (minutes, what) => ({ total: minutes, left: minutes * 60 - used, ...what });
+            if (!rule.hide) return rule.after > 0 ? [limit(rule.after, { site: minutes => TEXT.soon(site, minutes) })] : [];
+            return Object.entries(rule.hide).filter(([part, minutes]) => minutes > 0 && !isHiddenAnyway(part))
+                .map(([part, minutes]) => limit(minutes, { name: (rule.names || {})[part] || TEXT.unnamed }));
+        });
+    }
+
+    // --- Doing it ---
+
+    /** Hides what is due. True when another part went. */
+    function hide(current) {
+        const due = current.flatMap(e => Object.entries(e.rule.hide || {}).filter(([, minutes]) => minutes * 60 <= usedSeconds(e)).map(([part]) => part));
+        const parts = [...new Set(due)];
+        const isItem = part => elementsThatCanBeHidden.includes(part);
+        // On music.youtube.com there is nothing of youtube.com's to hide.
+        return hider.set(parts.filter(p => isItem(p) && p.startsWith(page.site)), parts.filter(p => !isItem(p)));
+    }
+
     function apply() {
         const now = Date.now();
-        const [current] = LockIns.under(mine, now); // the one that ends last
-        page.screen.set('lockin', current ? { title: TEXT.title, body: TEXT.body(current.name, LockIns.until(current.end, now), site), caption: TEXT.caption } : null);
+        const on = LockIns.under(mine, now);
+        const current = on.find(e => !e.rule.hide && usedSeconds(e) >= e.rule.after * 60); // the one that ends last
+        const until = current && LockIns.until(current.end, now);
+        const was = page.screen.has('lockin');
+        page.screen.set('lockin', current ? {
+            title: TEXT.title,
+            body: current.rule.after ? TEXT.bodyAfter(current.rule.after, until, site) : TEXT.body(current.name, until, site),
+            caption: TEXT.caption,
+        } : null);
+        // Something just ran out: save now, so a reload agrees.
+        if (hide(on) || (current && !was)) saveUses();
+        page.showLeft('lockin', current ? [] : limits(on.filter(isTimed)));
         if (now - asked >= (current ? ASK_EVERY_BLOCKED : ASK_EVERY) * 1000) visit(GAP.usual);
         if (current || document.visibilityState !== 'visible') return;
-        const [next] = LockIns.ahead(mine, now);
+        const next = LockIns.ahead(mine, now).find(e => e.rule.after === 0);
         if (next && next.start !== noted && next.start - now <= NOTE_AT * 60000) {
             noted = next.start;
             page.screen.note(TEXT.soon(site, Math.ceil((next.start - now) / 60000)));
@@ -44,7 +138,8 @@
 
     function follow(next) {
         plan = next || { list: [], checkedAt: 0 };
-        mine = plan.list.filter(e => LockIns.blocks(e, location.hostname));
+        mine = plan.list.map(e => ({ ...e, rule: LockIns.ruleFor(e, location.hostname) })).filter(e => e.rule);
+        readUses();
         apply();
         wakeForNext();
     }
@@ -68,18 +163,29 @@
     const visit = gap => { if (document.visibilityState === 'visible') ask(gap); };
 
     chrome.storage.local.get('lockinPlan', result => { follow(result.lockinPlan); visit(page.screen.has('lockin') ? GAP.soon : GAP.usual); });
-    chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes.lockinPlan) follow(changes.lockinPlan.newValue); });
+    chrome.storage.sync.get(PICKS_KEY, result => { picks = result[PICKS_KEY] || []; });
+    chrome.storage.onChanged.addListener((changes, area) => {
+        if (area === 'sync' && changes[PICKS_KEY]) picks = changes[PICKS_KEY].newValue || [];
+        if (area !== 'local') return;
+        uses.forEach((use, key) => { if (use.saved && changes[key] && changes[key].newValue) use.saved = changes[key].newValue; });
+        if (changes.lockinPlan) follow(changes.lockinPlan.newValue);
+    });
     document.addEventListener('visibilitychange', () => {
         wakeForNext();
         if (document.visibilityState === 'visible') {
+            lastTick = Date.now(); // the time away doesn't count
             // Firefox on a phone sleeps in the background, so what was planned meanwhile is news.
             apply();
             visit(page.screen.has('lockin') ? GAP.soon : GAP.back);
-        } else if (location.hostname === 'calendar.google.com') ask(GAP.soon); // perhaps something was just added or deleted
+        } else {
+            saveUses();
+            if (location.hostname === 'calendar.google.com') ask(GAP.soon); // perhaps something was just added or deleted
+        }
     });
     document.addEventListener('DOMContentLoaded', apply);
     const stop = page.whileVisible(() => {
-        if (alive()) apply();
-        else stop();
+        if (!alive()) return stop();
+        count();
+        apply();
     });
 })();

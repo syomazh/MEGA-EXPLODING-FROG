@@ -1145,9 +1145,7 @@ footer {
     position: relative;
     text-align: center;
     font-style: normal;
-    padding: 6px 0;
     font-size: 0.75em;
-    border-top: 1px solid var(--footer-border);
     width: 100%;
     background-color: var(--footer-bg);
     color: var(--footer-text);
@@ -1155,17 +1153,11 @@ footer {
     box-sizing: border-box;
 }
 
-footer a,
-footer a:visited {
-    color: var(--footer-text);
-    font-weight: 600;
-    text-decoration: none;
-}
-
-footer a:hover,
-footer a:visited:hover {
-    text-decoration: underline;
-    color: var(--text-link-hover);
+/* The border and spacing are here, not on the footer, so that nothing shows
+   when these are hidden. */
+#save-controls {
+    padding: 6px 12px 12px;
+    border-top: 1px solid var(--footer-border);
 }
 
 .footer-settings {
@@ -1399,7 +1391,6 @@ p.how-to-description {
         flex-grow: 0;
         flex-shrink: 0;
         font-size: 0.75em;
-        padding: 6px 0;
         -webkit-text-size-adjust: 100%;
         text-size-adjust: 100%;
     }

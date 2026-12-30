@@ -252,6 +252,11 @@ document.addEventListener('DOMContentLoaded', function () {
 
         setupUsagePing();
 
+        // Whether time running out is shown with an explosion (frog.js)
+        const frogToggle = document.getElementById('frogToggle');
+        chrome.storage.sync.get('frogAnimations', result => { frogToggle.checked = result.frogAnimations !== false; });
+        frogToggle.addEventListener('change', () => { chrome.storage.sync.set({ frogAnimations: frogToggle.checked }); });
+
         // ========================================
         // EULA (ReDD 2FA parity: revision + storage.local)
         // ========================================

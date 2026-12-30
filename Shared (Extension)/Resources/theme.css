@@ -828,8 +828,73 @@ button[id$="AddElementButton"].active:hover {
     width: 100%;
 }
 
-.lockin-editor textarea {
-    resize: vertical;
+.lockin-events {
+    display: grid;
+    gap: 2px;
+}
+
+/* The sites of a mode, and what happens on each */
+.lockin-sites:empty {
+    display: none;
+}
+
+.lockin-sites .lockin-mode > :first-child {
+    overflow-wrap: anywhere;
+}
+
+.lockin-sites .lockin-quiet {
+    flex: none;
+}
+
+.lockin-site {
+    display: grid;
+    gap: 6px;
+    flex: 1 1 100%;
+    min-width: 0;
+    padding: 2px 0 8px;
+}
+
+.lockin-parts {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.lockin-list .lockin-parts li {
+    flex-wrap: nowrap;
+    align-items: center;
+    min-height: 30px;
+    border: 0;
+}
+
+.lockin-parts label {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    cursor: pointer;
+}
+
+.lockin-parts label span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.lockin-parts input {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: var(--t-blue);
+}
+
+.lockin-parts .shadcn-input {
+    flex: none;
+    width: auto;
+    padding: 2px 22px 2px 6px;
+    font-size: 13px;
 }
 
 .lockin-editor .feature-panel-actions {
@@ -1318,14 +1383,6 @@ button[id$="AddElementButton"].active:hover {
     font-style: normal;
 }
 
-/* ---------- Footer ---------- */
-
-footer a,
-footer a:visited {
-    color: var(--t-link);
-    font-weight: 400;
-}
-
 /* Room to scroll a field above the keyboard (phone.js) */
 .has-keyboard-room {
     padding-bottom: 60vh !important;
@@ -1393,5 +1450,27 @@ footer a:visited {
     .lockin-links .lockin-link,
     .lockin-panel summary {
         padding: 6px 0;
+    }
+
+    .lockin-editor .shadcn-input {
+        min-height: 44px;
+    }
+
+    .lockin-parts label,
+    .lockin-site .lockin-link {
+        min-height: 44px;
+    }
+
+    .lockin-list .lockin-parts li {
+        padding: 0;
+    }
+
+    .lockin-parts label {
+        gap: 12px;
+    }
+
+    .lockin-parts input {
+        width: 20px;
+        height: 20px;
     }
 }

@@ -38,4 +38,5 @@ say truthfully that it is based on Digital Habits: Focus.
 | Schibsted Grotesk font | SIL Open Font License 1.1 | [`OFL.txt`](Shared%20(Extension)/Resources/images/fonts/OFL.txt) |
 | Schibsted Grotesk font in the iOS app | SIL Open Font License 1.1 | [`SchibstedGrotesk-OFL.txt`](iOS%20(App)/Fonts/SchibstedGrotesk-OFL.txt) |
 | Source Serif 4 font in the iOS app | SIL Open Font License 1.1 | [`SourceSerif4-OFL.txt`](iOS%20(App)/Fonts/SourceSerif4-OFL.txt) |
+| Frog, bomb and explosion pictures listed in the text | CC BY, CC BY-SA or public domain, each as listed | [`CREDITS.md`](Shared%20(Extension)/Resources/images/frog/CREDITS.md) |
 | Lucide icons in the popup | ISC, and MIT for icons from Feather | [`lucide-LICENSE.txt`](Shared%20(Extension)/Resources/images/lucide-LICENSE.txt) |

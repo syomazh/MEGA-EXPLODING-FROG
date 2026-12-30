@@ -2270,8 +2270,8 @@
             const onHome = window.location.pathname === '/home';
             document.documentElement.toggleAttribute('data-dh-x-home', onHome);
             // With the For You tab hidden, leave it for Following if X opened on For You.
-            const forYouTimer = document.getElementById('xForYouTimer'); // timers.js
-            if (onHome && (lastAppliedSettings.xForYou === 'hidden' || (forYouTimer && forYouTimer.textContent))) {
+            const hiddenForNow = ['xForYouTimer', 'xForYouLockin'].some(id => (document.getElementById(id) || {}).textContent); // limits.js
+            if (onHome && (lastAppliedSettings.xForYou === 'hidden' || hiddenForNow)) {
                 // Site rebuilt in Dec 2026: tabs are buttons named by data-pinned-timeline.
                 const forYou = document.querySelector('main [role="tab"][data-pinned-timeline="for-you"]');
                 const following = document.querySelector('main [role="tab"][data-pinned-timeline="following"]');
@@ -2437,7 +2437,7 @@
         }
     });
 
-    // For screen.js, timers.js and lockins-page.js, which run next.
+    // For screen.js, frog.js, limits.js, timers.js and lockins-page.js, which run next.
     globalThis.focusPage = {
         site: currentSiteIdentifier, createStyleElement, getUiLayer, releaseUiLayerIfEmpty, whileVisible,
         isDark: () => currentTheme === 'dark',

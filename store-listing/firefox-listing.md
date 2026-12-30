@@ -27,10 +27,10 @@ Hide the parts of websites that waste your time.
 Hide the distracting parts of YouTube, Instagram, Facebook, X, Reddit, LinkedIn, Google and WhatsApp Web: feeds, Shorts, Reels, comments and more. On any other site, pick whatever you want gone.
 
 **Set timers**
-Hide Reels after 10 minutes and block the whole site after 20. Every item can have its own timer, and they start over at midnight.
+Hide Reels after 10 minutes and block the whole site after 20. Every item can have its own timer, and they start over at midnight. When time runs out, a frog walks up and blows it away (you can turn that off).
 
 **Lock in**
-Block a set of sites, or everything except a few, for as long as you choose. Start now, or connect Google Calendar and add an event called "lock in". It starts and ends by itself on every device you set up. Delete the event and it stops.
+Block a set of sites, or everything except a few, for as long as you choose. Or keep a site open and only hide parts of it, right away or after some minutes. Start now, or connect Google Calendar and add an event called "lock in", or named after one of your modes. It starts and ends by itself on every device you set up. Delete the event and it stops.
 
 **Also**
 Turn a site greyscale, wait before it opens, get sent somewhere better, or lock your settings so undoing them takes a while.
@@ -62,7 +62,7 @@ Mega Exploding Frog collects nothing and sends nothing to its developer.
 
 Your settings, timers, modes and today's minutes on sites with a timer are kept in your browser. If you use Firefox Sync for add-ons, Mozilla may sync your settings between your computers.
 
-If you connect Google Calendar, the extension downloads that calendar from Google using the private address you pasted. It keeps the address and the times and titles of events with "lock in" in the title on your device, and ignores the rest. The address is only ever sent to Google. Disconnect to delete both.
+If you connect Google Calendar, the extension downloads that calendar from Google using the private address you pasted. It keeps the address and the times and titles of events that start a lock-in ("lock in" in the title, or the name of a mode) on your device, and ignores the rest. The address is only ever sent to Google. Disconnect to delete both.
 
 ## Notes to the reviewer
 

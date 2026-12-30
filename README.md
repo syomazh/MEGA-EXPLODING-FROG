@@ -16,7 +16,9 @@ Hides distractions on websites. A browser extension for Firefox on desktop and A
 | **The calendar icon** | Locks in: blocks a set of sites, or all but some, for a while. Start one now, or put it in Google Calendar |
 | **The padlock** | Locks your settings, so undoing any of this takes a wait |
 
-Your settings, and today's minutes on sites with a timer, stay in your browser. The only thing it ever contacts is Google Calendar, to read yours, and only if you connect it.
+When time runs out for something while you are looking at it, a frog walks up and leaves a bomb, and it goes in an explosion that suits its size. When the whole site is blocked, the page goes. The show takes a few seconds; a blocked site can't be used while it plays. It doesn't play when a page loads, or if your device is set to show less motion, and you can turn off **Frog and bombs** in the settings.
+
+Your settings, and the minutes counted on sites with a timer or a limit, stay in your browser. The only thing it ever contacts is Google Calendar, to read yours, and only if you connect it.
 
 ## Lock in from Google Calendar
 
@@ -24,14 +26,25 @@ Your settings, and today's minutes on sites with a timer, stay in your browser. 
 2. Click the calendar icon in the popup, paste it and click **Connect**.
 3. For your phone, click **Add a device** there, scan the code, and paste the text into the same box on the phone.
 
-Then any event with "lock in" in its title blocks sites on every device you set up:
+Then an event named after one of your modes, or with "lock in" in its title, starts a lock-in on every device you set up:
 
 | Event title | What it blocks |
 | --- | --- |
 | Lock in | What your first mode says |
-| Lock in: Everything | What the mode called Everything says |
+| Study | What the mode called Study says |
+| Lock in: Study | The same |
 | Lock in only: reddit, youtube | Just those |
 | Lock in except: docs.google.com | All but that |
+
+To start a mode with other events, type their names into "Started by events called" in that mode, with commas between them. Capitals, spaces, punctuation and a one-letter typo don't matter, but names with a number in them, like "Math 51", have to be right.
+
+A mode doesn't have to block a whole site. Click a site in it to choose:
+
+- **Block it**
+- **Block it after** some minutes there
+- **Hide parts of it**, like Shorts or comments, or anything you picked with **Pick…**, each right away or after some minutes there
+
+The minutes are the time you spend on that site during that one lock-in. The next one starts again from zero, and your daily timers go on as usual. Changes to a mode are saved as you make them and count at once, even for an event that has already started. Only a lock-in started from the popup stays as it was.
 
 While a page is on screen, it looks for changes about every half a minute (a minute on a phone), and otherwise every five minutes. Deleting or shortening the event cancels or shortens the lock-in, even while it is running; a blocked page notices within about half a minute. A lock-in started from the popup can't be stopped early. It works on websites in the browser, not on phone apps.
 
@@ -43,7 +56,7 @@ While a page is on screen, it looks for changes about every half a minute (a min
 
 ## Where things are
 
-The extension is in [`Shared (Extension)/Resources`](Shared%20(Extension)/Resources). The look is in `theme.css`, on top of the original's `popup.css`. The iOS and macOS app folders come from the original and are not maintained here.
+The extension is in [`Shared (Extension)/Resources`](Shared%20(Extension)/Resources). The look is in `theme.css`, on top of the original's `popup.css`. The frog is in `frog.js`, and its pictures are made in [`animation-creation`](animation-creation). The iOS and macOS app folders come from the original and are not maintained here.
 
 ## Credit and licence
 

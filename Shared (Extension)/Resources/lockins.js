@@ -1,20 +1,28 @@
 /*
  * Lock-ins: set times when some sites, or all but some, are blocked. This file
  * is the part everything shares, and only works things out: reading a calendar,
- * finding the "lock in" events in it, and which mode each one means.
+ * finding the events in it that start a lock-in, and which mode each one means.
  *
  *   lockins-background.js  checks the calendar and keeps the plan
- *   lockins-page.js        blocks the page when the plan says so
+ *   lockins-page.js        blocks the page, or hides parts of it, when the plan says so
  *   lockins-popup.js       starts one now, sets up modes and the calendar
  *
- * storage.sync   lockinModes     [{ id, name, kind: "only" | "except", sites: ["reddit.com"] }], the first is the usual one
+ * storage.sync   lockinModes     [{ id, name, kind: "only" | "except", sites: ["reddit.com"], limits, events }], the first is the usual one
+ *                                `events`: names of events that start it, instead of its own name
  * storage.local  lockinCalendar  { url, events: [{ id, title, start, end }], checkedAt, error, big }
- *                lockinPlan      { list: [{ id, title, name, kind, sites, start, end }], checkedAt }
+ *                lockinPlan      { list: [{ id, title, name, kind, sites, limits, start, end }], checkedAt }
+ *                `lockinUse:${id} ${site}`  { seconds, at }, time spent on a site with a limit during one lock-in
+ *
+ * `limits` is there when some of the sites aren't simply blocked (or, with
+ * "except", simply open). By site, one of:
+ *   { after: 10 }                              blocks it after 10 minutes there
+ *   { hide: { youtubeShorts: 0, "<selector>": 5 }, names: { "<selector>": "Ads" } }
+ *                                              hides parts of it, after so many minutes there
  */
 globalThis.LockIns = (function () {
     const DAY = 86400000;
     const LOOK_AHEAD = 14 * DAY;
-    const TITLE = /\block(?:ed)?[\s-]?in\b/i;
+    const TITLE = /\block(?:ed|ing)?[\s_-]*in\b/i;
 
     const DEFAULT_MODES = [
         { id: 'usual', name: 'Usual', kind: 'only', sites: ['instagram.com', 'tiktok.com', 'youtube.com', 'reddit.com', 'x.com', 'facebook.com'] },
@@ -184,21 +192,22 @@ globalThis.LockIns = (function () {
         return found;
     }
 
-    /** The "lock in" events of a calendar that end after `now` and start in the next two weeks. */
-    function readCalendar(text, now) {
+    /** The events of a calendar that start a lock-in, end after `now` and begin in the next two weeks. */
+    function readCalendar(text, now, modes) {
+        const isLockIn = title => !!modeFor(title, modes);
         const until = now + LOOK_AHEAD;
         // Long lines are folded onto the next one. A reminder inside an event can have its own title.
         const flat = text.replace(/\r?\n[ \t]/g, '').replace(/\r/g, '').replace(/BEGIN:VALARM[\s\S]*?END:VALARM\n?/g, '');
         const blocks = flat.split('BEGIN:VEVENT\n').slice(1).map(b => b.split('END:VEVENT')[0]);
         // Most of a calendar is something else, so only look closely at what might matter.
-        const isOurs = b => { const m = /^SUMMARY[^:\n]*:(.*)$/m.exec(b); return !!m && TITLE.test(m[1]); };
+        const isOurs = b => { const m = /^SUMMARY[^:\n]*:(.*)$/m.exec(b); return !!m && isLockIn(unescape(m[1]).trim()); };
         const uidOf = b => (/^UID:(.*)$/m.exec(b) || [])[1];
         const ours = new Set(blocks.filter(isOurs).map(uidOf));
         const events = blocks.filter(b => ours.has(uidOf(b))).map(readEvent).filter(e => e.start);
 
         const found = [];
         const add = (event, start) => {
-            if (!TITLE.test(event.title) || event.cancelled) return;
+            if (event.cancelled || !isLockIn(event.title)) return;
             const { start: first, end: last } = event;
             let end;
             if (first.allDay) {
@@ -240,45 +249,101 @@ globalThis.LockIns = (function () {
     }
     const readSites = text => [...new Set(text.split(/[\s,]+/).filter(Boolean).map(readSite))];
 
-    /** What a calendar title asks for: "lock in only: reddit", "lock in: Study", or just "lock in". */
+    // Capitals, accents, punctuation and spaces don't matter: "Deep  work!" is "deepwork".
+    const plain = text => text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
+    const nameKey = text => plain(text).replace(/[^\p{L}\p{N}]+/gu, '');
+
+    /** One letter missing, extra, wrong or swapped with the next. Not in short names, nor in ones like "Math 51". */
+    function isTypo(a, b) {
+        if (Math.min(a.length, b.length) < 5 || Math.abs(a.length - b.length) > 1 || a[0] !== b[0] || /\p{N}/u.test(a + b)) return false;
+        let i = 0;
+        while (i < a.length && a[i] === b[i]) i++;
+        const rest = (text, from) => text.slice(from);
+        return rest(a, i + 1) === rest(b, i + 1) || rest(a, i + 1) === rest(b, i) || rest(a, i) === rest(b, i + 1)
+            || (a[i] === b[i + 1] && a[i + 1] === b[i] && rest(a, i + 2) === rest(b, i + 2));
+    }
+
+    /** The names of events that start a mode without saying "lock in". */
+    const eventsOf = mode => (mode.events && mode.events.length ? mode.events : [mode.name]);
+    const readEvents = list => [...new Set((Array.isArray(list) ? list : []).map(e => String(e).trim().slice(0, 60)).filter(nameKey))].slice(0, 10);
+
+    /**
+     * What a calendar title asks for: "lock in only: reddit", "lock in: Study",
+     * just "lock in", or "Study" by itself. Null when it is some other event.
+     */
     function modeFor(title, modes) {
+        const called = (text, names) => {
+            const key = nameKey(text);
+            if (!key) return undefined;
+            return modes.find(m => names(m).some(n => nameKey(n) === key)) || modes.find(m => names(m).some(n => isTypo(nameKey(n), key)));
+        };
+        if (!TITLE.test(title)) {
+            const mode = called(title, eventsOf);
+            return mode ? rulesOf(mode) : null;
+        }
         const rest = title.replace(TITLE, ' ');
         const list = /\b(only|except)\s*:\s*(.+)$/i.exec(rest);
         if (list) {
             const sites = readSites(list[2].replace(/\band\b/gi, ',')).filter(Boolean);
             if (sites.length) return { name: 'Lock-in', kind: list[1].toLowerCase(), sites };
         }
-        const words = text => ` ${text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
-        const named = modes.filter(m => words(m.name).trim() && words(rest).includes(words(m.name)))
-            .sort((a, b) => b.name.length - a.name.length)[0];
-        const { name, kind, sites } = named || modes[0];
-        return { name, kind, sites };
+        const names = m => [m.name, ...(m.events || [])];
+        const words = text => ` ${plain(text).replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
+        const inside = modes.flatMap(m => names(m).map(name => ({ m, name: words(name) })))
+            .filter(({ name }) => name.trim() && words(rest).includes(name)).sort((a, b) => b.name.length - a.name.length)[0];
+        const named = called(rest, names) || (inside && inside.m);
+        return rulesOf(named || modes[0]);
+    }
+
+    /** What a lock-in keeps of its mode. */
+    const rulesOf = ({ name, kind, sites, limits }) => ({ name, kind, sites, ...(limits && { limits }) });
+
+    /** Only what makes sense of `limits` from another device, for these sites; undefined when that is nothing. */
+    function readLimits(limits, sites) {
+        const minutes = (n, least) => Number.isInteger(n) && n >= least && n <= 1440;
+        const good = {};
+        sites.forEach(site => {
+            const { after, hide, names } = (limits && limits[site]) || {};
+            if (minutes(after, 1)) good[site] = { after };
+            else if (hide && typeof hide === 'object') {
+                const parts = Object.entries(hide).filter(([, n]) => minutes(n, 0));
+                const called = parts.map(([part]) => [part, (names || {})[part]]).filter(([, name]) => typeof name === 'string');
+                if (parts.length) good[site] = { hide: Object.fromEntries(parts), names: Object.fromEntries(called) };
+            }
+        });
+        return Object.keys(good).length ? good : undefined;
     }
 
     const readModes = stored => (Array.isArray(stored) && stored.length ? stored : DEFAULT_MODES);
 
-    function blocks(entry, hostname) {
+    /** Whether "www.reddit.com" is part of the site "reddit.com". */
+    const covers = (site, host) => host === site || host.endsWith(`.${site}`) || (site === 'x.com' && /(^|\.)twitter\.com$/.test(host));
+
+    /** What a lock-in does to a page: null for nothing, or { site, after } or { site, hide, names }. */
+    function ruleFor(entry, hostname) {
         const host = hostname.toLowerCase().replace(/\.$/, '');
-        const listed = entry.sites.some(s => host === s || host.endsWith(`.${s}`) || (s === 'x.com' && /(^|\.)twitter\.com$/.test(host)));
-        return entry.kind === 'except' ? !listed : listed;
+        // With both google.com and docs.google.com listed, the closer one counts.
+        const [site] = entry.sites.filter(s => covers(s, host)).sort((a, b) => b.length - a.length);
+        const limit = site && entry.limits && entry.limits[site];
+        if (limit) return { site, ...limit };
+        return (entry.kind === 'except') === !site ? { site: site || host, after: 0 } : null;
     }
+
+    const useKey = (entry, site) => `lockinUse:${entry.id} ${site}`;
 
     /** Started from the popup rather than by an event, so there is no event to cancel it with. */
     const startedHere = entry => entry.id.startsWith('now@');
 
     /**
      * The new plan. The calendar has the last word: an event that is deleted,
-     * moved or shortened takes its lock-in with it, even one under way. Changing
-     * what a mode blocks waits for the next lock-in, and one started from the
-     * popup runs to its end.
+     * moved or shortened takes its lock-in with it, even one under way, and a
+     * change to its mode counts at once. One started from the popup runs to its
+     * end as it was.
      */
     function makePlan(events, modes, before, now) {
         const running = before.filter(e => e.start <= now && e.end > now);
-        const list = events.filter(e => e.end > now).map(({ id, title, start, end }) => {
-            const old = running.find(e => e.id === id && e.title === title);
-            const { name, kind, sites } = old || modeFor(title, modes);
-            return { id, title, name, kind, sites, start, end };
-        });
+        const list = events.filter(e => e.end > now).map(({ id, title, start, end }) => ({ id, title, rules: modeFor(title, modes), start, end }))
+            .filter(e => e.rules).map(({ rules, ...e }) => ({ ...e, ...rules }));
         return list.concat(running.filter(startedHere)).sort((a, b) => a.start - b.start);
     }
 
@@ -297,5 +362,5 @@ globalThis.LockIns = (function () {
     /** "18:00", or "18:00 tomorrow"; midnight tonight still counts as today. */
     const until = (ms, now) => (day(ms - 1, now) === 'today' ? clock(ms) : `${clock(ms)} ${day(ms, now)}`);
 
-    return { DEFAULT_MODES, readCalendar, readSite, readSites, readModes, modeFor, makePlan, startedHere, blocks, under, ahead, clock, day, until };
+    return { DEFAULT_MODES, readCalendar, readSite, readSites, readModes, readLimits, readEvents, eventsOf, nameKey, rulesOf, modeFor, makePlan, startedHere, covers, ruleFor, useKey, under, ahead, clock, day, until };
 })();

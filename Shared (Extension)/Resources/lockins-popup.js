@@ -15,12 +15,24 @@ document.addEventListener('DOMContentLoaded', function () {
         otherDevice: 'Lock in your other devices too',
         coming: 'Coming up',
         plan: 'Plan one',
-        nothing: 'Nothing planned. Add an event called “lock in” to your calendar.',
+        nothing: 'Nothing planned. Add an event called “lock in”, or named after a mode, to your calendar.',
         modes: 'Modes',
         add: 'New',
-        modesHelp: (other, first) => `Name a mode in the event, like “lock in: ${other}”. Plain “lock in” uses ${first}.`,
+        modesHelp: (other, first) => `A calendar event called “${other}” starts that mode, and one called “lock in” starts ${first}. Capitals, spaces and small typos don’t matter.`,
+        events: 'Started by events called',
+        siteChoices: {
+            only: { all: 'Block it', after: 'Block it after', hide: 'Hide parts of it' },
+            except: { all: 'Leave it open', after: 'Block it after', hide: 'Hide parts of it' },
+        },
+        siteStates: { only: 'blocked', except: 'open' },
+        after: minutes => (minutes ? `after ${minutes} min` : 'right away'),
+        parts: count => (count ? `${count} ${count === 1 ? 'part' : 'parts'} hidden` : 'no parts yet'),
+        allParts: count => `Show all ${count}`,
+        noParts: site => `Nothing to choose from yet. Open ${site}, pick what to hide with “Pick…”, and it will be listed here.`,
+        dropSite: site => `Remove ${site}`,
+        addSite: 'Add a site',
         calendar: 'Google Calendar',
-        connectHelp: 'Events called “lock in” then start by themselves. Paste your calendar’s “Secret address in iCal format”:',
+        connectHelp: 'Events called “lock in”, or named after a mode, then start by themselves. Paste your calendar’s “Secret address in iCal format”:',
         where: 'Where to find it',
         whereSteps: 'On a computer, open Google Calendar’s settings, click your calendar on the left, then scroll down to “Integrate calendar”.',
         openSettings: 'Open the settings',
@@ -45,12 +57,28 @@ document.addEventListener('DOMContentLoaded', function () {
     const SETUP = 'setup1'; // what the text for another device starts with
     const LENGTHS = [[30, '30 min'], [60, '1 hour'], [90, '1½ hours'], [120, '2 hours'], [180, '3 hours'], [240, '4 hours']];
     const LINE_BEFORE = 6 * 3600000;
+    const MINUTES = [1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120];
+
+    // The parts of a site that show first when choosing what to hide; the rest are behind "Show all".
+    const MAIN_PARTS = new Set([
+        'youtubeShorts', 'youtubeRecVids', 'youtubeRelated', 'youtubeComments', 'xTimeline', 'xForYou', 'xExplore', 'xReplies',
+        'facebookFeed', 'facebookReels', 'facebookStories', 'facebookNotifications', 'linkedinFeed', 'linkedinNews', 'linkedinNotifications',
+        'instagramFeed', 'instagramStories', 'instagramReels', 'instagramExplore', 'whatsappStatus', 'whatsappChannels', 'whatsappCommunities',
+        'googleAIOverview', 'redditFeed', 'redditPopular', 'redditRelated', 'redditNotification',
+    ]);
+    // Read now: popup.js clears its page when the tab isn't a website.
+    const PART_NAMES = new Map(elementsThatCanBeHidden.filter(item => item !== 'googleBackground').map(item => {
+        const label = document.querySelector(`label[for="${item}Toggle"]`);
+        return [item, label && label.textContent.trim()];
+    }).filter(([, name]) => name));
 
     let modes = LockIns.DEFAULT_MODES;
     let plan = { list: [], checkedAt: 0 };
     let calendar = {};
     let panel = null;
+    let allPicks = {};      // site -> what was picked there with "Pick…"
     let editing = null;     // id of the mode being edited, or 'new'
+    let saveEdits = null;   // saves what is in the editor so far, if it can be
     let sharing = false;    // the code for the phone is showing
     let justStarted = null; // { name, end }, to offer it to the calendar
     let chosen = { mode: null, minutes: 60 };
@@ -148,10 +176,11 @@ document.addEventListener('DOMContentLoaded', function () {
                     h('span', {}, m.name), h('span', { className: 'lockin-quiet' }, summary(m))),
                 editing === m.id && modeEditor(m))),
             editing === 'new' && h('li', {}, modeEditor({ id: 'new', name: '', kind: 'only', sites: [] }))),
-            modes.length > 1 && h('p', { className: 'lockin-quiet' }, TEXT.modesHelp(modes[1].name, modes[0].name)));
+            modes.length > 1 && h('p', { className: 'lockin-quiet' }, TEXT.modesHelp(LockIns.eventsOf(modes[1])[0], modes[0].name)));
     }
 
     function edit(id) {
+        leaveEditor();
         editing = editing === id ? null : id;
         draw();
         const field = panel.querySelector('.lockin-editor input');
@@ -159,38 +188,218 @@ document.addEventListener('DOMContentLoaded', function () {
         if (field) field.closest('.lockin-editor').scrollIntoView({ block: 'nearest' });
     }
 
+    function leaveEditor() {
+        if (saveEdits) saveEdits();
+        saveEdits = null;
+    }
+    // The popup closes as soon as something else is clicked.
+    window.addEventListener('pagehide', leaveEditor);
+
+    /** Saves as you go, so leaving it any way keeps the changes. Save also says what is missing. */
     function modeEditor(mode) {
         const isNew = mode.id === 'new';
+        const id = isNew ? `m${Date.now().toString(36)}` : mode.id;
+        const others = () => modes.filter(m => m.id !== id);
         const name = h('input', { type: 'text', className: 'shadcn-input', value: mode.name, placeholder: 'Name', maxLength: 30, 'aria-label': 'Name of the mode' });
         const kind = h('select', { className: 'shadcn-input', 'aria-label': 'What it blocks' },
             h('option', { value: 'only' }, 'Block these sites'), h('option', { value: 'except' }, 'Block all but these sites'));
         kind.value = mode.kind;
-        const sites = h('textarea', { className: 'shadcn-input', rows: 4, value: mode.sites.join('\n'), placeholder: 'reddit.com\nyoutube.com', spellcheck: false, autocapitalize: 'off', 'aria-label': 'Sites, one on each line' });
+        const events = h('input', { type: 'text', className: 'shadcn-input', value: (mode.events || []).join(', '), placeholder: mode.name, autocomplete: 'off', 'aria-label': `${TEXT.events} (with a comma between them)` });
+        name.addEventListener('input', () => { events.placeholder = name.value; });
+        let sites = [...mode.sites];
+        const limits = structuredClone(mode.limits || {});
+        let opened = null; // the site whose choices show
+        const list = h('ul', { className: 'lockin-list lockin-modes lockin-sites' });
+        const field = h('input', { type: 'text', className: 'shadcn-input', placeholder: TEXT.addSite, spellcheck: false, autocapitalize: 'off', autocomplete: 'off', 'aria-label': TEXT.addSite });
+
+        /** Takes what is typed, one site or several. False when it isn't one. */
+        function takeTyped() {
+            const typed = LockIns.readSites(field.value);
+            if (typed.includes(null)) { complain(field, 'That isn’t a site.'); return false; }
+            sites = [...new Set([...sites, ...typed])];
+            field.value = '';
+            problem.hidden = true;
+            drawSites();
+            keep();
+            return true;
+        }
+        field.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); takeTyped(); } });
+        // A field drops line breaks, which would run a pasted list together.
+        field.addEventListener('paste', e => {
+            const pasted = e.clipboardData.getData('text');
+            if (!/\n/.test(pasted)) return;
+            e.preventDefault();
+            field.value = `${field.value} ${pasted.replace(/\s+/g, ' ')}`.trim();
+        });
+        const addRow = h('div', { className: 'lockin-start' }, field, h('button', { type: 'button', className: 'feature-panel-off', onclick: () => { if (takeTyped()) field.focus(); } }, 'Add'));
+
+        function drawSites() {
+            list.replaceChildren(...sites.map(site => {
+                const state = h('span', { className: 'lockin-quiet' });
+                const say = () => { state.textContent = siteState(kind.value, limits[site]); };
+                say();
+                const changed = () => { say(); problem.hidden = true; keep(); };
+                const isOpen = opened === site;
+                const row = h('button', { type: 'button', className: 'lockin-mode', 'aria-expanded': String(isOpen), onclick: () => { opened = isOpen ? null : site; drawSites(); focusSite(site); } }, h('span', {}, site), state);
+                const drop = () => {
+                    const next = sites[sites.indexOf(site) + 1] || sites[sites.indexOf(site) - 1];
+                    sites = sites.filter(s => s !== site);
+                    delete limits[site];
+                    opened = null;
+                    drawSites();
+                    keep();
+                    focusSite(next); // not the field: on a phone that brings up the keyboard
+                };
+                return h('li', { 'data-site': site }, row, isOpen && siteChoices(site, kind.value, limits, changed, drop));
+            }));
+        }
+        const focusSite = site => { const row = list.querySelector(`[data-site="${site}"] > button`); if (row) row.focus(); };
+        kind.addEventListener('change', () => { drawSites(); keep(); });
+        // Not at every letter: half a name would drop the event that is on.
+        [name, events].forEach(el => el.addEventListener('change', () => keep()));
         const problem = h('p', { className: 'lockin-problem', role: 'alert', hidden: true });
-        const complain = (field, text) => { problem.textContent = text; problem.hidden = false; field.focus(); };
+        const complain = (field, text) => { problem.textContent = text; problem.hidden = false; if (field) field.focus(); };
 
         function save() {
             const called = name.value.trim();
-            const list = LockIns.readSites(sites.value);
             if (!/[\p{L}\p{N}]/u.test(called)) return complain(name, 'Give it a name.');
-            if (modes.some(m => m.id !== mode.id && m.name.toLowerCase() === called.toLowerCase())) return complain(name, 'Another mode has that name.');
-            if (list.includes(null)) return complain(sites, 'One of these isn’t a site.');
-            if (!list.length && kind.value === 'only') return complain(sites, 'Add at least one site.');
-            const next = { id: isNew ? `m${Date.now().toString(36)}` : mode.id, name: called, kind: kind.value, sites: list };
-            store(isNew ? [...modes, next] : modes.map(m => (m.id === mode.id ? next : m)));
+            if (others().some(m => LockIns.nameKey(m.name) === LockIns.nameKey(called))) return complain(name, 'Another mode has that name.');
+            if (!takeTyped()) return;
+            if (!sites.length && kind.value === 'only') return complain(field, 'Add at least one site.');
+            const bare = sites.find(s => limits[s] && limits[s].hide && !Object.keys(limits[s].hide).length);
+            if (bare) {
+                opened = bare;
+                drawSites();
+                focusSite(bare);
+                return complain(null, `Choose what to hide on ${bare}.`);
+            }
+            store(withEdits(), finish);
         }
-        function store(next) {
+        function withEdits() {
+            const next = { id, name: name.value.trim(), kind: kind.value, sites };
+            const saved = modes.find(m => m.id === id);
+            // Half a name, or none, isn't one yet.
+            if (!/[\p{L}\p{N}]/u.test(next.name) || others().some(m => LockIns.nameKey(m.name) === LockIns.nameKey(next.name))) next.name = saved && saved.name;
+            if (!next.name || (!sites.length && next.kind === 'only')) return null;
+            const called = LockIns.readEvents(events.value.split(','));
+            if (called.length) next.events = called;
+            const kept = LockIns.readLimits(limits, sites);
+            if (kept) next.limits = kept;
+            return saved ? modes.map(m => (m.id === id ? next : m)) : [...modes, next];
+        }
+        /** Saves without a word, unless there is no room. */
+        function keep() {
+            const next = withEdits();
+            if (next && JSON.stringify(next) !== JSON.stringify(modes)) store(next);
+        }
+        function store(next, then) {
+            const before = modes;
+            modes = next;
             chrome.storage.sync.set({ lockinModes: next }, () => {
-                if (chrome.runtime.lastError) return complain(sites, 'That is too long to save.');
-                modes = next;
-                editing = null;
-                draw();
+                if (!chrome.runtime.lastError) return then && then();
+                if (modes === next) modes = before;
+                complain(null, 'That is too much to save. Remove a few sites or parts.');
             });
         }
-        return h('div', { className: 'feature-panel lockin-editor' }, name, kind, sites, problem,
+        function finish() {
+            saveEdits = null;
+            editing = null;
+            draw();
+        }
+        saveEdits = () => {
+            const typed = LockIns.readSites(field.value).filter(Boolean);
+            sites = [...new Set([...sites, ...typed])];
+            keep();
+        };
+        drawSites();
+        return h('div', { className: 'feature-panel lockin-editor' }, name, h('label', { className: 'lockin-quiet lockin-events' }, h('span', {}, TEXT.events), events), kind, list, addRow, problem,
             h('div', { className: 'feature-panel-actions' },
-                !isNew && modes.length > 1 && h('button', { type: 'button', className: 'feature-panel-off', onclick: () => store(modes.filter(m => m.id !== mode.id)) }, 'Remove'),
+                !isNew && modes.length > 1 && h('button', { type: 'button', className: 'feature-panel-off', onclick: () => store(others(), finish) }, 'Remove'),
                 h('button', { type: 'button', className: 'feature-panel-done', onclick: save }, 'Save')));
+    }
+
+    // --- What happens on one site ---
+
+    function siteState(kind, limit) {
+        if (!limit) return TEXT.siteStates[kind];
+        return limit.hide ? TEXT.parts(Object.keys(limit.hide).length) : `blocked ${TEXT.after(limit.after)}`;
+    }
+
+    function minutesSelect(value, options, label, onchange) {
+        const all = [...new Set([...options, value])].sort((a, b) => a - b);
+        const select = h('select', { className: 'shadcn-input', 'aria-label': label, onchange: () => onchange(Number(select.value)) },
+            all.map(n => h('option', { value: n }, options[0] ? `${n} min` : TEXT.after(n))));
+        select.value = value;
+        return select;
+    }
+
+    /** Everything on a site that can be hidden: { part, name, main }, built-in ones first. */
+    function partsOf(site, limit) {
+        const platform = Object.keys(platformHostnames).find(p => platformHostnames[p].some(host => LockIns.covers(site, host)));
+        const items = [...PART_NAMES].filter(([part]) => platform && part.startsWith(platform)).map(([part, name]) => ({ part, name, main: MAIN_PARTS.has(part) }));
+        const picks = Object.keys(allPicks).filter(s => s === platform || LockIns.covers(site, s)).flatMap(s => allPicks[s])
+            .map(p => (typeof p === 'string' ? { selector: p } : p)).map(p => ({ part: p.selector, name: p.name || p.selector, main: true }));
+        const known = [...items, ...picks].filter((p, i, all) => all.findIndex(o => o.part === p.part) === i);
+        // One that was picked on another device, or isn't in the list of picks any more
+        const others = Object.keys(limit.hide).filter(part => !known.some(p => p.part === part)).map(part => ({ part, name: (limit.names || {})[part] || part, main: true }));
+        return [...known, ...others];
+    }
+
+    /** The choices for one site of a mode. Changes `limits` in place, and calls `changed`. */
+    function siteChoices(site, kind, limits, changed, drop) {
+        const text = TEXT.siteChoices[kind];
+        const limit = limits[site];
+        const choice = h('select', { className: 'shadcn-input', 'aria-label': `What happens on ${site}`, onchange: choose }, Object.entries(text).map(([value, name]) => h('option', { value }, name)));
+        choice.value = !limit ? 'all' : limit.hide ? 'hide' : 'after';
+        const line = h('div', { className: 'lockin-start' }, choice);
+        const box = h('div', { className: 'lockin-site' }, line, h('div', {}, link(TEXT.dropSite(site), drop)));
+        // Going back and forth between the choices loses nothing until it is saved.
+        const kept = { after: { after: 10 }, hide: { hide: {}, names: {} } };
+        if (limit) kept[choice.value] = limit;
+        let showAll = false;
+
+        function choose() {
+            if (choice.value === 'all') delete limits[site];
+            else limits[site] = kept[choice.value];
+            changed();
+            fill();
+        }
+        function fill() {
+            line.replaceChildren(choice);
+            const old = box.querySelector('.lockin-parts');
+            if (old) old.remove();
+            const now = limits[site];
+            if (now && now.after) line.append(minutesSelect(now.after, MINUTES, 'After how long', n => { now.after = n; changed(); }));
+            if (now && now.hide) line.after(partsList(now));
+        }
+        function partsList(now) {
+            const all = partsOf(site, now);
+            if (!all.length) return h('p', { className: 'lockin-quiet lockin-parts' }, TEXT.noParts(site));
+            const few = all.filter(p => p.main || p.part in now.hide);
+            const shown = showAll ? all : few;
+            return h('ul', { className: 'lockin-parts' }, shown.map(p => partRow(p, now)),
+                shown.length < all.length && h('li', {}, link(TEXT.allParts(all.length), () => { showAll = true; fill(); })));
+        }
+        function partRow({ part, name }, now) {
+            const row = h('li', {});
+            const box = h('input', { type: 'checkbox', checked: part in now.hide, onchange: () => {
+                if (box.checked) {
+                    now.hide[part] = 0;
+                    now.names = { ...now.names, [part]: name };
+                } else {
+                    delete now.hide[part];
+                    if (now.names) delete now.names[part];
+                }
+                changed();
+                when();
+            } });
+            const label = h('label', { title: name }, box, h('span', {}, name));
+            const when = () => row.replaceChildren(label, ...(box.checked ? [minutesSelect(now.hide[part], [0, ...MINUTES], `When to hide ${name}`, n => { now.hide[part] = n; changed(); })] : []));
+            when();
+            return row;
+        }
+        fill();
+        return box;
     }
 
     // --- The calendar ---
@@ -206,7 +415,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 const setup = JSON.parse(new TextDecoder().decode(bytes));
                 url = setup.url;
                 if (Array.isArray(setup.modes)) {
-                    theirs = setup.modes.map(([name, kind, sites], i) => ({ id: `m${i}`, name: String(name).slice(0, 30), kind: kind ? 'except' : 'only', sites: LockIns.readSites(String(sites)).filter(Boolean) }));
+                    theirs = setup.modes.map(([name, kind, sites, limits, events], i) => ({ id: `m${i}`, name: String(name).slice(0, 30), kind: kind ? 'except' : 'only', sites: LockIns.readSites(String(sites)).filter(Boolean), limits, events: LockIns.readEvents(events) }))
+                        .map(({ limits, events, ...m }) => { const good = LockIns.readLimits(limits, m.sites); return { ...m, ...(good && { limits: good }), ...(events.length && { events }) }; });
                 }
             }
             const { protocol, hostname, pathname } = new URL(url);
@@ -217,7 +427,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function setupText(withModes) {
         const setup = { url: calendar.url };
-        if (withModes) setup.modes = modes.map(m => [m.name, m.kind === 'except' ? 1 : 0, m.sites.join(' ')]);
+        if (withModes) setup.modes = modes.map(m => [m.name, m.kind === 'except' ? 1 : 0, m.sites.join(' '), ...(m.limits || m.events ? [m.limits || 0] : []), ...(m.events ? [m.events] : [])]);
         return SETUP + btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(setup))));
     }
 
@@ -306,9 +516,14 @@ document.addEventListener('DOMContentLoaded', function () {
         behind().forEach(el => { el.inert = true; });
         draw();
         if (connected()) send({ type: 'lockinVisit', gap: 3 });
+        chrome.storage.sync.get(null, all => {
+            const PICKS = /CustomHiddenElements$/;
+            allPicks = Object.fromEntries(Object.entries(all).filter(([key, value]) => PICKS.test(key) && Array.isArray(value)).map(([key, value]) => [key.replace(PICKS, ''), value]));
+        });
     }
     function close() {
         if (!panel) return;
+        leaveEditor();
         panel.remove();
         panel = null;
         editing = null;

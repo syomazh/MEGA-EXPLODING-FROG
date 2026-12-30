@@ -16,7 +16,7 @@ document.addEventListener('DOMContentLoaded', function () {
         clearTimeout(leaving);
         // Wait for whatever opened with the field to be laid out.
         requestAnimationFrame(function () {
-            const block = field.closest('.a-toggle, .timer-editor, .feature-panel, .settings-row, .edit-dialog-field') || field;
+            const block = field.closest('.lockin-start, .a-toggle, .timer-editor, .feature-panel, .settings-row, .edit-dialog-field') || field;
             if (block.getBoundingClientRect().bottom < window.innerHeight * 0.5) return;
             scroller.classList.add('has-keyboard-room');
             scroller.scrollTop += block.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 8;

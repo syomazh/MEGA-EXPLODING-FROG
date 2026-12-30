@@ -20,20 +20,29 @@
     const readCalendar = async () => (await chrome.storage.local.get(CALENDAR))[CALENDAR] || {};
     const readPlan = async () => (await chrome.storage.local.get(PLAN))[PLAN] || { list: [], checkedAt: 0 };
 
+    const readModes = async () => LockIns.readModes((await chrome.storage.sync.get(MODES))[MODES]);
+
     async function savePlan(list, checkedAt) {
         const plan = await readPlan();
         const now = Date.now();
         const next = { list: list.filter(e => e.end > now), checkedAt };
         if (JSON.stringify(next) !== JSON.stringify(plan)) await chrome.storage.local.set({ [PLAN]: next });
+        if (plan.list.some(e => !next.list.some(n => n.id === e.id))) await forgetUse(next.list);
         // Look at the calendar as one begins, in case it was called off since the last look.
         const first = LockIns.ahead(next.list, now)[0];
         if (first) chrome.alarms.create('lockinStart', { when: first.start + 1000 });
         else chrome.alarms.clear('lockinStart');
     }
 
+    /** Drops the minutes counted for lock-ins that are over or gone. */
+    async function forgetUse(list) {
+        const old = Object.keys(await chrome.storage.local.get(null)).filter(k => k.startsWith('lockinUse:') && !list.some(e => k.startsWith(LockIns.useKey(e, ''))));
+        if (old.length) await chrome.storage.local.remove(old);
+    }
+
     const replan = () => inTurn(async () => {
         const { events = [], checkedAt = 0 } = await readCalendar();
-        const modes = LockIns.readModes((await chrome.storage.sync.get(MODES))[MODES]);
+        const modes = await readModes();
         await savePlan(LockIns.makePlan(events, modes, (await readPlan()).list, Date.now()), checkedAt);
     });
 
@@ -80,9 +89,10 @@
         await inTurn(async () => {
             const calendar = await readCalendar();
             if (calendar.url !== url) return;
+            const modes = await readModes();
             const next = got.error
                 ? { ...calendar, error: got.error, triedAt: now }
-                : { url, events: LockIns.readCalendar(got.text, now), checkedAt: now, big: got.text.length > 1e6 };
+                : { url, events: LockIns.readCalendar(got.text, now, modes), checkedAt: now, big: got.text.length > 1e6 };
             await chrome.storage.local.set({ [CALENDAR]: next });
         });
         await replan();
@@ -102,11 +112,10 @@
     }
 
     const startNow = (modeId, minutes) => inTurn(async () => {
-        const modes = LockIns.readModes((await chrome.storage.sync.get(MODES))[MODES]);
-        const { name, kind, sites } = modes.find(m => m.id === modeId) || modes[0];
+        const modes = await readModes();
         const start = Date.now();
         const plan = await readPlan();
-        const entry = { id: `now@${start}`, start, name, kind, sites, end: start + minutes * MINUTE };
+        const entry = { id: `now@${start}`, start, ...LockIns.rulesOf(modes.find(m => m.id === modeId) || modes[0]), end: start + minutes * MINUTE };
         await savePlan([...plan.list, entry].sort((a, b) => a.start - b.start), plan.checkedAt);
     });
 
@@ -129,7 +138,16 @@
         if (alarm.name === 'lockinCheck') check(EVERY - 1);
         if (alarm.name === 'lockinStart') check().then(replan);
     });
-    chrome.storage.onChanged.addListener((changes, area) => { if (area === 'sync' && changes[MODES]) replan(); });
+    // Only events that start a mode are kept, so with other names to look for, look again.
+    const wanted = stored => JSON.stringify(LockIns.readModes(stored).map(LockIns.eventsOf));
+    let lookAgain = null;
+    chrome.storage.onChanged.addListener((changes, area) => {
+        if (area !== 'sync' || !changes[MODES]) return;
+        replan();
+        if (wanted(changes[MODES].oldValue) === wanted(changes[MODES].newValue)) return;
+        clearTimeout(lookAgain);
+        lookAgain = setTimeout(() => check(), 1000);
+    });
     chrome.permissions.onAdded.addListener(() => check());
 
     // Alarms don't outlive the browser, so make sure of it each time this wakes.

@@ -567,7 +567,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     sendResponse({ blocklist, blocks: activeBlocks });
     return true;
   }
-  // Minutes left on this tab's site, from timers.js.
+  // Minutes left on this tab's site, from limits.js.
   if (message && message.type === "timeLeft" && sender.tab && chrome.action) {
     const tabId = sender.tab.id;
     // Not every browser has all of these (Firefox for Android, for one).

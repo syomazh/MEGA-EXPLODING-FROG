@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Animation preview</title>
+<style>
+  :root { --page: #fff; --box: #f8f9fa; --text: #202122; --line: #a2a9b1; --link: #36c; }
+  .dark { --page: #101418; --box: #202122; --text: #eaecf0; --line: #72777d; --link: #88a3e8; }
+  html { background: var(--page); }
+  body { margin: 0; min-height: 100vh; background: var(--page); color: var(--text); font: 15px/1.55 sans-serif; overflow-x: hidden; }
+  main { max-width: 980px; margin: 0 auto; padding: 16px 20px 60px; }
+  h1 { margin: 0 0 10px; border-bottom: 1px solid var(--line); font: 400 28px/1.3 Georgia, serif; }
+  form { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 0 0 18px; }
+  select, button { padding: 5px 8px; border: 1px solid var(--line); border-radius: 2px; background: var(--box); color: inherit; font: inherit; cursor: pointer; }
+  .parts { display: grid; grid-template-columns: 1fr 1fr 170px; gap: 14px; align-items: start; }
+  .part { box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--line); background: var(--box); cursor: pointer; }
+  .part b { color: var(--link); font-weight: 400; }
+  .layer { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 9; }
+  .layer > * { position: absolute; }
+  .frog { background: url(out/frog-walk.webp) 0 0 / 1200% 100%; }
+  .dark ~ .layer .frog, .dark .frog, .dark .bomb { filter: drop-shadow(0 0 1px #cfd4da) drop-shadow(0 0 1px #cfd4da); }
+  .bomb img { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .blast { overflow: hidden; }
+  .blast img { width: 100%; height: 100%; object-fit: cover; display: block; }
+</style>
+<main>
+  <h1>Animation preview</h1>
+  <form>
+    <label>Bomb <select id="bomb"><option value="">Any</option><option value="round">Round</option><option value="little-boy">Little Boy</option><option value="cutaway">Cutaway</option><option value="tnt">TNT</option></select></label>
+    <label>Explosion <select id="boom"><option value="">By size and shape</option></select></label>
+    <button type="button" id="page">Block the whole page</button>
+    <button type="button" id="dark">Dark</button>
+    <button type="button" id="reset">Put everything back</button>
+    <label><input type="checkbox" id="sound"> Croak</label>
+  </form>
+  <p>Click a box to have it removed.</p>
+  <div class="parts">
+    <div class="part" style="grid-column: span 2; height: 56px"><b>A thin strip</b>, like a row of filters</div>
+    <div class="part" style="grid-row: span 3; height: 520px"><b>A tall sidebar</b>, like related videos</div>
+    <div class="part" style="height: 250px"><b>A video-sized box</b>, like a feed item</div>
+    <div class="part" style="height: 250px"><b>Another one</b></div>
+    <div class="part" style="height: 170px"><b>A row of Shorts</b></div>
+    <div class="part" style="width: 110px; height: 44px"><b>A button</b></div>
+  </div>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+const wait = ms => new Promise(done => setTimeout(done, ms));
+const any = list => list[Math.floor(Math.random() * list.length)];
+// clear: see-through, so it can be bigger than the box. hide: when the box is covered, as a part of the time.
+const BOOMS = {
+  fireball: { file: 'boom-fireball', ms: 34 * 55, clear: true, size: 1.5, hide: 0.3, ratio: 480 / 270 },
+  supernova: { file: 'boom-supernova', ms: 42 * 60, clear: true, size: 1.7, hide: 0.2, ratio: 480 / 270 },
+  mushroom: { file: 'boom-mushroom', ms: 42 * 60, clear: true, size: 1.5, hide: 0.35, ratio: 320 / 224 },
+  'nuke-wide': { file: 'nuke-wide', ms: 62 * 50, hide: 0 },
+  'nuke-tall': { file: 'nuke-tall', ms: 21 * 110, hide: 0 },
+  'nuke-flash': { file: 'nuke-flash', ms: 62 * 55, hide: 0 },
+};
+const BOMBS = { round: [240 / 196, 0.42], 'little-boy': [400 / 120, 0.8], cutaway: [400 / 121, 0.8], tnt: [200 / 222, 0.42] }; // ratio, width beside the frog's
+Object.keys(BOOMS).forEach(name => $('#boom').append(new Option(name, name)));
+
+/** Which explosion suits a box. */
+function boomFor({ width, height }) {
+  const shape = width / height;
+  if (width < 160 || height < 90) return 'fireball';
+  if (shape < 0.75) return 'nuke-tall';
+  if (shape < 2.2) return any(['nuke-wide', 'fireball', 'supernova', 'mushroom']);
+  return any(['fireball', 'supernova']);
+}
+
+function put(layer, className, box) {
+  const el = document.createElement('div');
+  el.className = className;
+  Object.entries(box).forEach(([k, v]) => { el.style[k] = v + 'px'; });
+  layer.append(el);
+  return el;
+}
+
+/** Plays one from its first frame: the same picture twice would go on where it was. */
+let plays = 0;
+function blast(layer, boom, box) {
+  const el = put(layer, 'blast', box);
+  const img = new Image();
+  img.src = `out/${boom.file}.webp?${++plays}`;
+  el.append(img);
+  const ready = img.decode().catch(() => {});
+  return { el, ready };
+}
+
+async function destroy(box, hide, name) {
+  const layer = document.createElement('div');
+  layer.className = 'layer';
+  document.body.append(layer);
+  const boom = BOOMS[name];
+  // The frog: along the bottom of the box, from the nearer side, and off the other.
+  const w = Math.max(90, Math.min(210, box.width * 0.5));
+  const h = w * 238 / 400;
+  const right = box.left + box.width / 2 < innerWidth / 2; // which way it goes
+  const y = Math.min(innerHeight - h - 4, box.top + box.height - h * 0.8);
+  const from = right ? -w : innerWidth;
+  const to = right ? innerWidth : -w;
+  const mid = box.left + box.width / 2 - w / 2;
+  const frame = 45; // ms; as filmed it is 150
+  const speed = 0.105 * w / frame; // so its feet stay where they are put
+  const frog = put(layer, 'frog', { left: 0, top: y, width: w, height: h });
+  frog.animate({ backgroundPositionX: ['0%', `${1200 / 11}%`] }, { duration: frame * 12, iterations: Infinity, easing: 'steps(12)' });
+  const flip = right ? ' scaleX(-1)' : '';
+  frog.animate({ transform: [`translateX(${from}px)${flip}`, `translateX(${to}px)${flip}`] }, { duration: Math.abs(to - from) / speed, fill: 'forwards' }).onfinish = () => frog.remove();
+  if ($('#sound').checked) new Audio('out/frog-croak.ogg').play().catch(() => {});
+  await wait(Math.abs(mid - from) / speed);
+
+  const kind = $('#bomb').value || any(Object.keys(BOMBS));
+  const [ratio, share] = BOMBS[kind];
+  const bw = w * share;
+  const bomb = put(layer, 'bomb', { left: mid + w / 2 - bw / 2, top: y + h - bw / ratio, width: bw, height: bw / ratio });
+  layer.append(frog);
+  bomb.innerHTML = `<img src="out/bomb-${kind}.webp" alt="">`;
+  if (kind === 'round') {
+    bomb.innerHTML += '<img src="out/bomb-round-spark.webp" alt="" style="transform-origin: 85.6% 18%">';
+    bomb.lastChild.animate({ transform: ['scale(1)', 'scale(.8) rotate(20deg)', 'scale(1.15) rotate(-15deg)', 'scale(1)'] }, { duration: 240, iterations: Infinity });
+  } else if (kind === 'tnt') {
+    // As in the game: it blinks white, then swells just before it goes.
+    bomb.innerHTML += '<img src="out/bomb-tnt.webp" alt="" style="filter: brightness(0) invert(1)">';
+    bomb.lastChild.animate({ opacity: [0, 0.75] }, { duration: 360, iterations: Infinity, easing: 'steps(2, jump-none)' });
+    bomb.style.transformOrigin = '50% 100%';
+    bomb.animate({ transform: ['scale(1)', 'scale(1.3)'] }, { duration: 260, delay: 880, fill: 'forwards', easing: 'ease-in' });
+  } else bomb.animate({ transform: ['rotate(0)', 'rotate(-3deg)', 'rotate(3deg)', 'rotate(0)'] }, { duration: 160, iterations: Infinity, delay: 500 });
+  await wait(1100);
+
+  const pieces = [];
+  if (!boom.clear) pieces.push(blast(layer, boom, box));
+  else {
+    // A thin strip gets a row of them.
+    const bh = Math.max(box.height * boom.size, 90, box.width / boom.ratio / 4);
+    const count = Math.max(1, Math.ceil(box.width / (bh * boom.ratio * 0.62)));
+    const each = Math.max(bh * boom.ratio, (box.width / count) * 1.5);
+    for (let i = 0; i < count; i++) {
+      const eh = each / boom.ratio;
+      pieces.push(blast(layer, boom, { left: box.left + box.width * (i + 0.5) / count - each / 2, top: box.top + box.height / 2 - eh / 2, width: each, height: eh }));
+    }
+  }
+  await Promise.all(pieces.map(p => p.ready));
+  bomb.remove();
+  await wait(boom.ms * boom.hide);
+  hide();
+  await wait(boom.ms * (1 - boom.hide) - (boom.clear ? 0 : 500));
+  pieces.forEach(p => p.el.animate({ opacity: [1, 0] }, { duration: boom.clear ? 1 : 500, fill: 'forwards' }));
+  await wait(3000);
+  layer.remove();
+}
+
+document.querySelectorAll('.part').forEach(part => part.addEventListener('click', () => {
+  if (part.dataset.going) return;
+  part.dataset.going = 1;
+  const { left, top, width, height } = part.getBoundingClientRect();
+  destroy({ left, top, width, height }, () => { part.style.visibility = 'hidden'; }, $('#boom').value || boomFor({ width, height }));
+}));
+$('#page').onclick = () => destroy({ left: 0, top: 0, width: innerWidth, height: innerHeight }, () => { $('main').style.visibility = 'hidden'; setTimeout(reset, 6000); }, 'nuke-flash');
+function reset() { $('main').style.visibility = ''; document.querySelectorAll('.part').forEach(p => { p.style.visibility = ''; delete p.dataset.going; }); }
+$('#reset').onclick = reset;
+$('#dark').onclick = () => document.body.classList.toggle('dark');
+</script>

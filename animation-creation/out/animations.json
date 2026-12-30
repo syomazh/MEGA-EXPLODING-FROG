@@ -1,0 +1,104 @@
+{
+  "frog-walk": {
+    "file": "frog-walk.webp",
+    "width": 4800,
+    "height": 238,
+    "frames": 12,
+    "frameWidth": 400,
+    "loopMs": 1800,
+    "stepPerFrame": 0.105,
+    "faces": "left",
+    "bytes": 137806
+  },
+  "boom-fireball": {
+    "file": "boom-fireball.webp",
+    "width": 480,
+    "height": 270,
+    "frames": 34,
+    "ms": 1870,
+    "bytes": 423234
+  },
+  "boom-supernova": {
+    "file": "boom-supernova.webp",
+    "width": 480,
+    "height": 270,
+    "frames": 42,
+    "ms": 2520,
+    "bytes": 596676
+  },
+  "boom-mushroom": {
+    "file": "boom-mushroom.webp",
+    "width": 320,
+    "height": 224,
+    "frames": 42,
+    "ms": 2520,
+    "bytes": 235438
+  },
+  "nuke-wide": {
+    "file": "nuke-wide.webp",
+    "width": 484,
+    "height": 348,
+    "frames": 62,
+    "ms": 3100,
+    "bytes": 160734
+  },
+  "nuke-tall": {
+    "file": "nuke-tall.webp",
+    "width": 290,
+    "height": 500,
+    "frames": 21,
+    "ms": 2310,
+    "bytes": 49522
+  },
+  "nuke-flash": {
+    "file": "nuke-flash.webp",
+    "width": 560,
+    "height": 372,
+    "frames": 62,
+    "ms": 3410,
+    "bytes": 281752
+  },
+  "bomb-round": {
+    "file": "bomb-round.webp",
+    "width": 240,
+    "height": 196,
+    "spark": "bomb-round-spark.webp",
+    "sparkAt": [
+      0.856,
+      0.18
+    ],
+    "bytes": 3978
+  },
+  "bomb-little-boy": {
+    "file": "bomb-little-boy.webp",
+    "width": 400,
+    "height": 120,
+    "faces": "right",
+    "bytes": 7430
+  },
+  "bomb-cutaway": {
+    "file": "bomb-cutaway.webp",
+    "width": 400,
+    "height": 121,
+    "faces": "right",
+    "bytes": 13032
+  },
+  "frog-sitting": {
+    "file": "frog-sitting.webp",
+    "width": 480,
+    "height": 402,
+    "faces": "left",
+    "bytes": 24188
+  },
+  "frog-croak": {
+    "file": "frog-croak.ogg",
+    "ms": 1400,
+    "bytes": 7582
+  },
+  "bomb-tnt": {
+    "file": "bomb-tnt.webp",
+    "width": 200,
+    "height": 222,
+    "bytes": 10358
+  }
+}
