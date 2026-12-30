@@ -252,8 +252,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
         setupUsagePing();
 
-        document.getElementById('delay-picture').append(laserFrog(200));
-
         // Whether time running out is shown with an explosion (frog.js)
         const frogToggle = document.getElementById('frogToggle');
         chrome.storage.sync.get('frogAnimations', result => { frogToggle.checked = result.frogAnimations !== false; });
@@ -294,15 +292,10 @@ document.addEventListener('DOMContentLoaded', function () {
             const errorContainer = document.getElementById('error-prompt');
             const popupContainer = document.getElementById('popup-content');
             const reviewPrompt = document.getElementById('reviewPrompt');
-            const messageContainer = document.getElementById('delay-content');
             const saveFooter = document.getElementById('save-controls');
             if (errorContainer) errorContainer.style.display = 'none';
             if (popupContainer) popupContainer.style.display = 'none';
             if (reviewPrompt) reviewPrompt.style.display = 'none';
-            if (messageContainer) {
-                messageContainer.style.display = 'none';
-                messageContainer.classList.remove('show');
-            }
             if (saveFooter) saveFooter.style.display = 'none';
             const foot = document.querySelector('footer');
             if (foot) foot.style.display = 'none';
@@ -317,25 +310,13 @@ document.addEventListener('DOMContentLoaded', function () {
                 const details = document.getElementById('eula-how-we-count');
                 if (details) details.style.display = 'none';
             }
-            const checkbox = document.getElementById('eula-agree-checkbox');
             const continueBtn = document.getElementById('eula-continue-btn');
-            if (checkbox) checkbox.checked = false;
-            if (continueBtn) continueBtn.disabled = true;
-
-            function onCheckboxChange() {
-                if (continueBtn) continueBtn.disabled = !checkbox || !checkbox.checked;
-            }
-            if (checkbox) {
-                checkbox.addEventListener('change', onCheckboxChange);
-            }
             if (!continueBtn) {
                 onAccept();
                 return;
             }
             continueBtn.addEventListener('click', function onContinue() {
-                if (!checkbox || !checkbox.checked) return;
                 continueBtn.removeEventListener('click', onContinue);
-                if (checkbox) checkbox.removeEventListener('change', onCheckboxChange);
                 const originalText = continueBtn.textContent;
                 continueBtn.disabled = true;
                 continueBtn.textContent = 'Continuing…';
@@ -385,16 +366,11 @@ document.addEventListener('DOMContentLoaded', function () {
         let currentSiteIdentifier = null;
         let currentPageHostname = null;
         let rememberSettingsEnabled = true; // default
-        let isSettingsLocked = false;
+        // Always false here: while the settings are locked, lock-popup.js shows its own screen
+        // instead of all this. What follows from it stays, so that upstream's changes merge.
+        const isSettingsLocked = false;
         let protectedHiddenAtLock = new Set();
-        let unlockWaitTime = 10;
         const DEFAULT_UNLOCK_WAIT_TEXT = "What did you come here for?";
-        let unlockWaitText = DEFAULT_UNLOCK_WAIT_TEXT;
-
-        function resolveUnlockWaitText(raw) {
-            const trimmed = typeof raw === 'string' ? raw.trim() : '';
-            return trimmed || DEFAULT_UNLOCK_WAIT_TEXT;
-        }
 
         function unlockWaitTextForInput(raw) {
             if (typeof raw !== 'string') return '';
@@ -407,10 +383,7 @@ document.addEventListener('DOMContentLoaded', function () {
         function updateSaveFooterVisibility() {
             const saveFooterEl = document.getElementById('save-controls');
             if (!saveFooterEl) return;
-            const delayEl = document.getElementById('delay-content');
-            const isDelayVisible = !!delayEl && delayEl.style.display !== 'none';
-            const shouldShow = (rememberSettingsEnabled === false) && !isDelayVisible;
-            saveFooterEl.style.display = shouldShow ? 'block' : 'none';
+            saveFooterEl.style.display = rememberSettingsEnabled === false ? 'block' : 'none';
         }
 
         const reviewLink = document.querySelector('#reviewPrompt .review-link');
@@ -512,55 +485,17 @@ document.addEventListener('DOMContentLoaded', function () {
             if (!siteIdentifier) return;
 
             const waitTextKey = `${siteIdentifier}WaitText`;
-            const waitTimeKey = `${siteIdentifier}WaitTime`;
+            const waitTextBox = document.getElementById("waitText");
+            if (!waitTextBox) return;
 
-            chrome.storage.sync.get([waitTextKey, waitTimeKey, "waitText", "waitTime"], function (result) {
-                const waitTextBox = document.getElementById("waitText");
-                const waitTimeBox = document.getElementById("waitTime");
-                const messageBox = document.getElementById("delay-message");
-                const countdownBox = document.getElementById("delay-time");
-
+            chrome.storage.sync.get([waitTextKey, "waitText"], function (result) {
                 const storedText = result[waitTextKey] !== undefined ? result[waitTextKey] : result.waitText;
-                unlockWaitText = resolveUnlockWaitText(storedText);
-                const storedWait = result[waitTimeKey] !== undefined
-                    ? result[waitTimeKey]
-                    : (result.waitTime !== undefined ? result.waitTime : 10);
-                unlockWaitTime = clampSecondsField(storedWait);
-
-                if (waitTextBox) {
-                    waitTextBox.placeholder = DEFAULT_UNLOCK_WAIT_TEXT;
-                    waitTextBox.value = unlockWaitTextForInput(storedText);
-                }
-                if (waitTimeBox) waitTimeBox.value = unlockWaitTime;
-                if (messageBox) messageBox.innerText = unlockWaitText;
-                if (countdownBox) countdownBox.innerText = unlockWaitTime;
+                waitTextBox.placeholder = DEFAULT_UNLOCK_WAIT_TEXT;
+                waitTextBox.value = unlockWaitTextForInput(storedText);
             });
-
-            const waitTimeInput = document.getElementById("waitTime");
-            if (waitTimeInput) {
-                bindSecondsFieldCommit(waitTimeInput, {
-                    isProtected: function () { return isSettingsLocked; },
-                    getRestoreValue: function () { return unlockWaitTime; },
-                    onCommit: function (waitValue) {
-                        unlockWaitTime = waitValue;
-                        chrome.storage.sync.set({ [waitTimeKey]: waitValue });
-                        const countdownBox = document.getElementById("delay-time");
-                        if (countdownBox) countdownBox.innerText = waitValue;
-                    }
-                });
-            }
-
-            const waitTextInput = document.getElementById("waitText");
-            if (waitTextInput) {
-                waitTextInput.addEventListener('input', function () {
-                    if (isSettingsLocked) return;
-                    const waitTextKey = `${siteIdentifier}WaitText`;
-                    unlockWaitText = resolveUnlockWaitText(this.value);
-                    chrome.storage.sync.set({ [waitTextKey]: this.value });
-                    const messageBox = document.getElementById("delay-message");
-                    if (messageBox) messageBox.innerText = unlockWaitText;
-                });
-            }
+            waitTextBox.addEventListener('input', function () {
+                chrome.storage.sync.set({ [waitTextKey]: this.value });
+            });
         }
 
         function isElementHidden(elementKey, toggleEl) {
@@ -606,43 +541,8 @@ document.addEventListener('DOMContentLoaded', function () {
             return items;
         }
 
-        /** Something to lock: an item above, or at least one of the user's own picks. */
-        function hasSomethingToLock() {
-            // A saved redirect address with Redirect off is not something to lock.
-            const active = Array.from(collectLockableItems()).filter(function (key) {
-                return !key.endsWith('RedirectUrl');
-            });
-            if (active.length > 0) return true;
-            if (window.siteHasTimers && window.siteHasTimers()) return true;
-            const listId = (currentPlatform ? currentSiteIdentifier : 'generic') + 'CustomElements';
-            const list = document.getElementById(listId);
-            return !!(list && list.children.length > 0);
-        }
-
         function captureProtectedHiddenSnapshot() {
             protectedHiddenAtLock = collectLockableItems();
-        }
-
-        function updateLockIcon() {
-            const lockBtn = document.getElementById('settings-lock-btn');
-            const unlockedIcon = document.getElementById('lock-icon-unlocked');
-            const lockedIcon = document.getElementById('lock-icon-locked');
-            if (!lockBtn || !unlockedIcon || !lockedIcon) return;
-
-            unlockedIcon.style.display = isSettingsLocked ? 'none' : 'block';
-            lockedIcon.style.display = isSettingsLocked ? 'block' : 'none';
-            lockBtn.title = isSettingsLocked ? 'Unlock settings' : 'Lock settings';
-            lockBtn.setAttribute('aria-label', lockBtn.title);
-            lockBtn.setAttribute('aria-pressed', isSettingsLocked ? 'true' : 'false');
-
-            const waitTimeInput = document.getElementById('waitTime');
-            const waitTextInput = document.getElementById('waitText');
-            const frictionCustomisation = document.querySelector('.friction-customisation');
-            if (waitTimeInput) waitTimeInput.disabled = isSettingsLocked;
-            if (waitTextInput) waitTextInput.disabled = isSettingsLocked;
-            if (frictionCustomisation) {
-                frictionCustomisation.classList.toggle('lock-protected-settings', isSettingsLocked);
-            }
         }
 
         /** While settings are locked, a ticked pick can't be unticked or removed; only its name can change. */
@@ -718,11 +618,6 @@ document.addEventListener('DOMContentLoaded', function () {
                     if (allPagesToggle) allPagesToggle.disabled = shouldProtectUrl;
                 }
             }
-        }
-
-        function persistLockState(siteIdentifier) {
-            const lockKey = `${siteIdentifier}SettingsLocked`;
-            chrome.storage.sync.set({ [lockKey]: isSettingsLocked });
         }
 
         function openSettingsPanel(options) {
@@ -882,178 +777,6 @@ document.addEventListener('DOMContentLoaded', function () {
             clearPopupAutofocus();
         }
 
-        /** A short message at the bottom of the popup that goes away by itself. */
-        function showToast(message) {
-            const existing = document.getElementById('popup-toast');
-            if (existing) existing.remove();
-            const toast = document.createElement('div');
-            toast.id = 'popup-toast';
-            toast.className = 'popup-toast';
-            toast.setAttribute('role', 'status');
-            toast.textContent = message;
-            document.body.appendChild(toast);
-            requestAnimationFrame(function () { toast.classList.add('is-visible'); });
-            setTimeout(function () {
-                toast.classList.remove('is-visible');
-                setTimeout(function () { toast.remove(); }, 250);
-            }, 6000);
-        }
-
-        function showLockStartDialog(waitSecs, onConfirm) {
-            const secs = clampSecondsField(waitSecs);
-            const waitLabel = secs === 1 ? '1 second' : `${secs} seconds`;
-
-            const overlay = document.createElement('div');
-            overlay.className = 'edit-dialog-overlay lock-start-overlay';
-
-            const dialog = document.createElement('div');
-            dialog.className = 'lock-start-dialog';
-            dialog.setAttribute('role', 'dialog');
-            dialog.setAttribute('aria-modal', 'true');
-            dialog.setAttribute('aria-labelledby', 'lock-start-title');
-            dialog.innerHTML = `
-                <div class="lock-start-icon" aria-hidden="true">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none"
-                        stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect>
-                        <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-                    </svg>
-                </div>
-                <h3 id="lock-start-title">Lock your settings?</h3>
-                <p class="lock-start-message">Everything you’ve hidden stays hidden until you unlock your settings, and unlocking takes <strong>${waitLabel}</strong>.</p>
-                <button type="button" id="accept-lock-start" class="lock-start-primary-btn">Lock settings</button>
-                <button type="button" id="cancel-lock-start" class="lock-start-secondary-btn">Not now</button>
-                <p class="lock-start-footer">Change the wait time in <button type="button" id="lock-start-settings-link" class="lock-start-settings-link">Settings</button>.</p>`;
-
-            overlay.appendChild(dialog);
-            document.body.appendChild(overlay);
-            document.body.classList.add('modal-open');
-
-            const titleEl = dialog.querySelector('#lock-start-title');
-            if (titleEl) titleEl.tabIndex = -1;
-
-            const acceptBtn = dialog.querySelector('#accept-lock-start');
-            const cancelBtn = dialog.querySelector('#cancel-lock-start');
-            const settingsBtn = dialog.querySelector('#lock-start-settings-link');
-            const modalFocusables = [acceptBtn, cancelBtn, settingsBtn].filter(Boolean);
-
-            document.querySelectorAll('a, button, input, select, textarea, [tabindex]').forEach(function (el) {
-                if (overlay.contains(el)) return;
-                el.tabIndex = -1;
-            });
-            modalFocusables.forEach(function (el) {
-                el.tabIndex = 0;
-            });
-
-            const onLockStartKeydown = function (e) {
-                if (e.key === 'Escape') {
-                    closeDialog();
-                    return;
-                }
-                if (e.key !== 'Tab') return;
-
-                const focusables = modalFocusables.filter(function (el) {
-                    return !el.disabled && (el.offsetWidth || el.offsetHeight || el.getClientRects().length);
-                });
-                if (focusables.length === 0) return;
-
-                const first = focusables[0];
-                const last = focusables[focusables.length - 1];
-                const active = document.activeElement;
-
-                if (!overlay.contains(active)) {
-                    e.preventDefault();
-                    first.focus();
-                    return;
-                }
-
-                if (e.shiftKey) {
-                    if (active === first) {
-                        e.preventDefault();
-                        last.focus();
-                    }
-                } else if (active === last) {
-                    e.preventDefault();
-                    first.focus();
-                }
-            };
-
-            const closeDialog = function (options) {
-                document.removeEventListener('keydown', onLockStartKeydown);
-                if (overlay.parentNode) document.body.removeChild(overlay);
-                if (!(options && options.keepModalOpen)) {
-                    document.body.classList.remove('modal-open');
-                }
-                setupPopupTabOrder();
-                if (!(options && options.keepModalOpen)) {
-                    clearPopupAutofocus();
-                }
-            };
-
-            document.getElementById('accept-lock-start').addEventListener('click', function () {
-                closeDialog();
-                onConfirm();
-                showToast(`Settings locked. To change anything, click the lock again and wait ${waitLabel}.`);
-            });
-            cancelBtn.addEventListener('click', closeDialog);
-            settingsBtn.addEventListener('click', function (e) {
-                e.stopPropagation();
-                closeDialog({ keepModalOpen: true });
-                // Defer so the originating click cannot immediately dismiss Settings.
-                setTimeout(function () {
-                    openSettingsPanel({ scrollToId: 'accountability-section', focusId: 'waitTime' });
-                }, 0);
-            });
-            overlay.addEventListener('click', function (e) {
-                if (e.target === overlay) closeDialog();
-            });
-            document.addEventListener('keydown', onLockStartKeydown);
-
-            document.getElementById('accept-lock-start').focus();
-        }
-
-        function runUnlockCountdown(onComplete) {
-            const popupContainer = document.getElementById('popup-content');
-            const messageContainer = document.getElementById('delay-content');
-            const errorContainer = document.getElementById('error-prompt');
-            const messageBox = document.getElementById('delay-message');
-            const countdownBox = document.getElementById('delay-time');
-            const saveFooter = document.getElementById('save-controls');
-            const helpContainer = document.getElementById('help-container');
-
-            if (!popupContainer || !messageContainer || !countdownBox) {
-                if (onComplete) onComplete();
-                return;
-            }
-
-            if (messageBox) messageBox.innerText = unlockWaitText;
-            let countdown = clampSecondsField(unlockWaitTime);
-            countdownBox.innerText = countdown;
-
-            popupContainer.style.display = 'none';
-            if (helpContainer) helpContainer.style.display = 'none';
-            if (errorContainer) errorContainer.style.display = 'none';
-            if (saveFooter) saveFooter.style.display = 'none';
-            messageContainer.style.display = 'block';
-            setTimeout(() => messageContainer.classList.add('show'), 100);
-
-            const timerId = setInterval(function () {
-                countdown--;
-                if (countdown >= 0) {
-                    countdownBox.innerText = countdown;
-                } else {
-                    clearInterval(timerId);
-                    messageContainer.style.display = 'none';
-                    messageContainer.classList.remove('show');
-                    popupContainer.style.display = 'flex';
-                    if (helpContainer) helpContainer.style.display = '';
-                    if (errorContainer) errorContainer.style.display = 'none';
-                    updateSaveFooterVisibility();
-                    if (onComplete) onComplete();
-                }
-            }, 1000);
-        }
-
         function applyToggleStateFromValue(item, value) {
             const toggleEl = document.getElementById(item + 'Toggle');
             if (!toggleEl) return;
@@ -1094,7 +817,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (el.disabled) return false;
                 if (footer && footer.contains(el)) return false;
                 if (siteInfo && siteInfo.contains(el)) return false;
-                if (el.closest('#faq-dropdown, #eula-overlay, #delay-content, .lock-start-overlay, .edit-panel-overlay')) return false;
+                if (el.closest('#faq-dropdown, #eula-overlay, .edit-panel-overlay')) return false;
                 if (el.closest('[hidden]')) return false;
                 if (el.closest('.dropdown:not(.shown)')) return false;
                 const reviewPrompt = el.closest('#reviewPrompt');
@@ -1142,13 +865,8 @@ document.addEventListener('DOMContentLoaded', function () {
             }
 
             const popupContainer = document.getElementById('popup-content');
-            const messageContainer = document.getElementById('delay-content');
             const errorContainer = document.getElementById('error-prompt');
             if (popupContainer) popupContainer.style.display = 'flex';
-            if (messageContainer) {
-                messageContainer.style.display = 'none';
-                messageContainer.classList.remove('show');
-            }
             if (errorContainer) errorContainer.style.display = 'none';
             updateSaveFooterVisibility();
             setupPopupTabOrder();
@@ -1160,14 +878,13 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         function initializePopupUI() {
-            const lockKey = `${currentSiteIdentifier}SettingsLocked`;
             const rememberKey = `${currentSiteIdentifier}RememberSettings`;
             const grayscaleKey = `${currentSiteIdentifier}GrayscaleStatus`;
             const accessDelayKey = `${currentSiteIdentifier}AccessDelayStatus`;
             const accessDelaySecondsKey = `${currentSiteIdentifier}AccessDelaySeconds`;
             const redirectKey = `${currentSiteIdentifier}RedirectStatus`;
             const redirectUrlKey = `${currentSiteIdentifier}RedirectUrl`;
-            const storageKeys = [lockKey, rememberKey, grayscaleKey, accessDelayKey, accessDelaySecondsKey, redirectKey, redirectUrlKey, 'themePreference'];
+            const storageKeys = [rememberKey, grayscaleKey, accessDelayKey, accessDelaySecondsKey, redirectKey, redirectUrlKey, 'themePreference'];
 
             if (currentPlatform) {
                 elementsThatCanBeHidden.filter(e => e.startsWith(currentPlatform)).forEach(function (item) {
@@ -1176,7 +893,6 @@ document.addEventListener('DOMContentLoaded', function () {
             }
 
             chrome.storage.sync.get(storageKeys, function (result) {
-                isSettingsLocked = result[lockKey] === true;
                 rememberSettingsEnabled = result[rememberKey] !== false;
 
                 const themePref = result.themePreference || 'system';
@@ -1224,7 +940,6 @@ document.addEventListener('DOMContentLoaded', function () {
                     rememberToggle.checked = rememberSettingsEnabled;
                 }
 
-                updateLockIcon();
                 updateSaveFooterVisibility();
 
                 if (!rememberSettingsEnabled) {
@@ -1250,40 +965,8 @@ document.addEventListener('DOMContentLoaded', function () {
             });
         }
 
-        function setupSettingsLock(siteIdentifier) {
-            const lockBtn = document.getElementById('settings-lock-btn');
-            if (!lockBtn || !siteIdentifier) return;
-
-            lockBtn.style.display = '';
-
-            lockBtn.addEventListener('click', function () {
-                if (!isSettingsLocked) {
-                    if (!hasSomethingToLock()) {
-                        showToast('Nothing to lock yet. Hide something or turn on one of the settings at the top, then lock it.');
-                        return;
-                    }
-                    const waitSecs = clampSecondsField(unlockWaitTime);
-                    showLockStartDialog(waitSecs, function () {
-                        captureProtectedHiddenSnapshot();
-                        isSettingsLocked = true;
-                        persistLockState(siteIdentifier);
-                        updateLockIcon();
-                        updateLockProtectedUI();
-                    });
-                } else {
-                    runUnlockCountdown(function () {
-                        isSettingsLocked = false;
-                        protectedHiddenAtLock.clear();
-                        persistLockState(siteIdentifier);
-                        updateLockIcon();
-                        updateLockProtectedUI();
-                    });
-                }
-            });
-        }
-
         function setupFrictionDelay(siteIdentifier) {
-            /* replaced by setupUnlockSettings + setupSettingsLock */
+            /* replaced by setupUnlockSettings + lock-popup.js */
             setupUnlockSettings(siteIdentifier);
         }
 
@@ -2950,12 +2633,10 @@ document.addEventListener('DOMContentLoaded', function () {
 
         function renderBlockedPagePopup(blockedPageUrl) {
             const popupContainer = document.getElementById('popup-content');
-            const delayContent = document.getElementById('delay-content');
             const saveFooter = document.getElementById('save-controls');
             const reviewPrompt = document.getElementById('reviewPrompt');
             const errorPrompt = document.getElementById('error-prompt');
             const foot = document.querySelector('footer');
-            if (delayContent) delayContent.style.display = 'none';
             if (saveFooter) saveFooter.style.display = 'none';
             if (reviewPrompt) reviewPrompt.style.display = 'none';
             if (errorPrompt) errorPrompt.style.display = 'none';
@@ -2982,7 +2663,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
         function showUnsupportedPageMessage(message) {
             const popupContent = document.getElementById('popup-content');
-            const delayContent = document.getElementById('delay-content');
             const errorContainer = document.getElementById('error-prompt');
             // Hide the "needs to initialise" fallback — this is an intentional unsupported-page state.
             if (errorContainer) errorContainer.style.display = 'none';
@@ -2994,7 +2674,6 @@ document.addEventListener('DOMContentLoaded', function () {
                 popupContent.replaceChildren(messageEl);
                 popupContent.style.display = 'block';
             }
-            if (delayContent) delayContent.style.display = 'none';
             dismissPopupLoading();
         }
 
@@ -3095,7 +2774,6 @@ document.addEventListener('DOMContentLoaded', function () {
                 setupFrictionDelay(currentSiteIdentifier);
                 setupGrayscaleToggle(currentSiteIdentifier);
                 setupCustomSectionCollapse(currentSiteIdentifier);
-                setupSettingsLock(currentSiteIdentifier);
                 initializePopupUI();
             }
 

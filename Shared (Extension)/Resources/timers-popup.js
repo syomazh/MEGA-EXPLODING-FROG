@@ -15,8 +15,6 @@ document.addEventListener('DOMContentLoaded', function () {
         itemBefore: 'Hide after',
         up: 'Time’s up',
         left: minutes => `${minutes} min left`,
-        locked: 'Settings are locked, so you can only make this shorter.',
-        lockedItem: 'Settings are locked',
         showLeft: 'Show the time left on the page',
         updated: 'MEGA EXPLODING FROG was updated. Restart it to finish.',
         restart: 'Restart',
@@ -31,7 +29,6 @@ document.addEventListener('DOMContentLoaded', function () {
     let rules = {};
     let picks = [];
     let use = null;
-    let locked = false;
     let redirecting = false; // the site redirects right away (popup.js and content.js do that one)
     let showLeft = false; // the time-left sign on this site (time-left.js)
     let editor = null; // { key, el }
@@ -71,8 +68,7 @@ document.addEventListener('DOMContentLoaded', function () {
         refresh();
     }
 
-    // For the lock (hasSomethingToLock in popup.js).
-    window.siteHasTimers = () => !!rules.site || Object.keys(rules.items || {}).length > 0 || Object.keys(rules.picks || {}).length > 0;
+    const siteHasTimers = () => !!rules.site || Object.keys(rules.items || {}).length > 0 || Object.keys(rules.picks || {}).length > 0;
 
     function stateText(key) {
         const minutes = get(key);
@@ -102,7 +98,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
         const current = get(key);
         const isSite = key[0] === 'site';
-        const held = locked && (current > 0 || (isSite && redirecting));
         const el = document.createElement('div');
         el.className = 'feature-panel timer-editor';
 
@@ -112,7 +107,7 @@ document.addEventListener('DOMContentLoaded', function () {
         input.type = 'number';
         input.inputMode = 'numeric';
         input.min = '1';
-        input.max = String(held ? current : MAX_MINUTES);
+        input.max = String(MAX_MINUTES);
         input.value = String(current || (isSite && redirecting ? 0 : isSite ? 20 : 10));
         input.className = 'shadcn-input compact-seconds-input timer-minutes';
         input.setAttribute('aria-label', `${key[0] === 'site' ? TEXT.siteBefore : TEXT.itemBefore} this many minutes a day`);
@@ -120,12 +115,11 @@ document.addEventListener('DOMContentLoaded', function () {
 
         const note = document.createElement('p');
         note.className = 'timer-note';
-        const action = isSite ? whenUp(held) : null;
+        const action = isSite ? whenUp() : null;
         const goes = () => !!action && action.choice.value === 'redirect';
         const describe = () => {
             const used = Math.floor(usedSeconds() / 60);
-            note.textContent = held ? TEXT.locked
-                : `${window.siteHasTimers() ? `${used} min used on ${host} today. ` : 'Counting starts when you set it. '}Starts over at midnight.${goes() ? ` ${TEXT.rightAway}` : ''}`;
+            note.textContent = `${siteHasTimers() ? `${used} min used on ${host} today. ` : 'Counting starts when you set it. '}Starts over at midnight.${goes() ? ` ${TEXT.rightAway}` : ''}`;
             input.min = goes() ? '0' : '1';
             el.classList.toggle('is-right-away', goes() && Number(input.value) === 0);
         };
@@ -133,7 +127,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         const actions = document.createElement('div');
         actions.className = 'feature-panel-actions';
-        if ((current || (isSite && redirecting)) && !held) {
+        if (current || (isSite && redirecting)) {
             const off = document.createElement('button');
             off.type = 'button';
             off.className = 'feature-panel-off';
@@ -153,7 +147,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 input.select();
                 return;
             }
-            if (goes() && !held && !action.isGood()) return;
+            if (goes() && !action.isGood()) return;
             const how = goes() ? 'redirect' : button.timerName;
             closeEditor();
             if (isSite) redirectRightAway(how === 'redirect' && minutes === 0);
@@ -177,7 +171,7 @@ document.addEventListener('DOMContentLoaded', function () {
         el.scrollIntoView({ block: 'nearest' });
     }
 
-    /** The hidden switch in popup.js, which saves it and knows about locked settings. */
+    /** The hidden switch in popup.js, which saves it. */
     function redirectRightAway(on) {
         const toggle = document.getElementById('redirectToggle');
         redirecting = on;
@@ -187,7 +181,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     /** Block or redirect, and where to: the field is popup.js's own, borrowed while this is open. */
-    function whenUp(held) {
+    function whenUp() {
         const details = document.getElementById('redirect-details');
         const field = document.getElementById('redirectUrl');
         const choice = document.createElement('select');
@@ -195,7 +189,7 @@ document.addEventListener('DOMContentLoaded', function () {
         choice.setAttribute('aria-label', 'When the time is up');
         choice.append(new Option(TEXT.block, 'block'), new Option(TEXT.redirect, 'redirect'));
         choice.value = redirecting || rules.redirect ? 'redirect' : 'block';
-        choice.disabled = held || !details || !field;
+        choice.disabled = !details || !field;
         const problem = document.createElement('p');
         problem.className = 'redirect-loop-warning';
         problem.setAttribute('role', 'alert');
@@ -271,8 +265,8 @@ document.addEventListener('DOMContentLoaded', function () {
             openEditor(key, button, place, () => {
                 // Ticked means always hidden, so a timer unticks it. The thumbnails
                 // button steps through its states, hence the loop.
-                const { row, toggle } = find();
-                if (!toggle || row.classList.contains('lock-protected')) return;
+                const { toggle } = find();
+                if (!toggle) return;
                 for (let i = 0; i < 4 && isHidden(toggle); i++) toggle.click();
             });
         });
@@ -281,13 +275,10 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function paintClock(button) {
         const text = stateText(button.timerKey);
-        const row = button.closest('.a-toggle');
-        const blocked = !!row && row.classList.contains('lock-protected');
         button.classList.toggle('is-set', !!text);
         if (text) button.textContent = text;
         else button.replaceChildren(drawClock());
-        button.disabled = blocked;
-        button.title = blocked ? TEXT.lockedItem : text ? `Hides after ${get(button.timerKey)} min a day` : 'Hide after a time';
+        button.title = text ? `Hides after ${get(button.timerKey)} min a day` : 'Hide after a time';
         button.setAttribute('aria-label', `Timer for ${button.timerName}${text ? `: ${text}` : ''}`);
     }
 
@@ -419,19 +410,18 @@ document.addEventListener('DOMContentLoaded', function () {
         host = parsed.hostname.replace(/^www\./, '');
         const useKey = `timerUse:${site}`;
         offerRestart();
-        const keys = { rules: `${site}Timers`, picks: `${site}CustomHiddenElements`, lock: `${site}SettingsLocked`, left: `${site}ShowTimeLeft`, redirect: `${site}RedirectStatus` };
+        const keys = { rules: `${site}Timers`, picks: `${site}CustomHiddenElements`, left: `${site}ShowTimeLeft`, redirect: `${site}RedirectStatus` };
 
         chrome.storage.sync.get(Object.values(keys), synced => {
             chrome.storage.local.get(useKey, local => {
                 rules = synced[keys.rules] || {};
                 picks = Array.isArray(synced[keys.picks]) ? synced[keys.picks] : [];
-                locked = synced[keys.lock] === true;
                 showLeft = synced[keys.left] === true;
                 redirecting = synced[keys.redirect] === true;
                 use = local[useKey] || null;
                 refresh();
-                // popup.js redraws the list of picks, builds the table and marks
-                // locked rows in its own time, so follow along.
+                // popup.js redraws the list of picks, and builds the table
+                // in its own time, so follow along.
                 let queued = false;
                 new MutationObserver(records => {
                     const ours = records.every(r => r.target.closest && r.target.closest('.timer-btn, .timer-editor, [data-feature="timer"]'));
@@ -445,7 +435,6 @@ document.addEventListener('DOMContentLoaded', function () {
         chrome.storage.onChanged.addListener((changes, area) => {
             if (area === 'local' && changes[useKey]) use = changes[useKey].newValue || null;
             else if (area === 'sync') {
-                if (changes[keys.lock]) { locked = changes[keys.lock].newValue === true; closeEditor(); }
                 if (changes[keys.redirect]) redirecting = changes[keys.redirect].newValue === true;
                 if (changes[keys.left]) showLeft = changes[keys.left].newValue === true;
                 if (changes[keys.rules]) rules = changes[keys.rules].newValue || {};

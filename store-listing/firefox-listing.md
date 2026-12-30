@@ -30,10 +30,10 @@ Hide the distracting parts of YouTube, Instagram, Facebook, X, Reddit, LinkedIn,
 Hide Reels after 10 minutes and block the whole site after 20, or get redirected somewhere better. Every item can have its own timer, and they start over at midnight. When time runs out, a frog walks up and blows it away (you can turn that off). A small sign on the page can show the time left.
 
 **Lock in**
-Block a set of sites, or everything except a few, for as long as you choose. Or keep a site open and only hide parts of it, right away or after some minutes. Start now, or connect Google Calendar and add an event called "lock in", or named after one of your modes. It starts and ends by itself on every device you set up. Delete the event and it stops.
+Block a set of sites, or everything except a few, for as long as you choose. Or keep a site open and only hide parts of it, right away or after some minutes. Start now, or connect Google Calendar and add an event with the name of a mode, like "Lock in" or "MEGA FOCUS". It starts and ends by itself on every device you set up. Delete the event and it stops.
 
 **Also**
-Turn a site greyscale, wait before it opens, get sent somewhere better, or lock your settings so undoing them takes a while.
+Turn a site greyscale, wait before it opens, get sent somewhere better, or lock all your settings so undoing them takes a wait, a password or a sliding puzzle of a frog.
 
 **Private**
 Your settings stay in your browser. There are no accounts, ads or tracking. The only thing it contacts is Google Calendar, to read your calendar, and only if you connect it.
@@ -68,7 +68,7 @@ If you connect Google Calendar, the extension downloads that calendar from Googl
 
 This is a fork of Digital Habits: Focus (https://github.com/digitalhabits/dh-focus, GPL-3.0-only), with its own name, icon and look, and new features: timers for single items and whole sites, and lock-ins from Google Calendar with modes. Source: https://github.com/syomazh/mega-exploding-frog. There is no build step.
 
-To try it: open any website, click the toolbar button and accept the promise. The calendar icon in the popup opens Lock in. Choose a mode and a length and press Start twice; its sites are then blocked, for example instagram.com. No account is needed.
+To try it: open any website, click the toolbar button and press Continue. The calendar icon in the popup opens Lock in. Choose a mode and a length and press Start twice; its sites are then blocked, for example instagram.com. No account is needed.
 
 To try the calendar: paste the "Secret address in iCal format" of any Google calendar and add an event called "lock in". The only request the extension makes is a GET of that address on calendar.google.com, in lockins-background.js. The address is not sent anywhere else, so data collection is declared as "none".
 

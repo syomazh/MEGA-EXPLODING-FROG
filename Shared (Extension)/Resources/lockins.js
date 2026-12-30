@@ -7,7 +7,7 @@
  *   lockins-page.js        blocks the page, or hides parts of it, when the plan says so
  *   lockins-popup.js       starts one now, sets up modes and the calendar
  *
- * storage.sync   lockinModes     [{ id, name, kind: "only" | "except", sites: ["reddit.com"], limits, events, to }], the first is the usual one
+ * storage.sync   lockinModes     [{ id, name, kind: "only" | "except", sites: ["reddit.com"], limits, events, to }], an event that only says "lock in" starts the one called that, or else the first
  *                                `events`: names of events that start it, instead of its own name
  *                                `to`: where to go instead of a site it blocks
  * storage.local  lockinCalendar  { url, events: [{ id, title, start, end }], checkedAt, error, big }
@@ -27,8 +27,8 @@ globalThis.LockIns = (function () {
     const TITLE = /\block(?:ed|ing)?[\s_-]*in\b/i;
 
     const DEFAULT_MODES = [
-        { id: 'usual', name: 'Usual', kind: 'only', sites: ['instagram.com', 'tiktok.com', 'youtube.com', 'reddit.com', 'x.com', 'facebook.com'] },
-        { id: 'everything', name: 'Everything', kind: 'except', sites: ['calendar.google.com', 'docs.google.com'] },
+        { id: 'usual', name: 'Lock in', kind: 'only', sites: ['instagram.com', 'tiktok.com', 'youtube.com', 'reddit.com', 'x.com', 'facebook.com'] },
+        { id: 'everything', name: 'MEGA FOCUS', kind: 'except', sites: ['calendar.google.com', 'docs.google.com'] },
     ];
 
     /**
@@ -309,7 +309,7 @@ globalThis.LockIns = (function () {
         const inside = modes.flatMap(m => names(m).map(name => ({ m, name: words(name) })))
             .filter(({ name }) => name.trim() && words(rest).includes(name)).sort((a, b) => b.name.length - a.name.length)[0];
         const named = called(rest, names) || (inside && inside.m);
-        return rulesOf(named || modes[0]);
+        return rulesOf(named || modes.find(m => names(m).some(n => nameKey(n) === 'lockin')) || modes[0]);
     }
 
     /** What a lock-in keeps of its mode. */
@@ -359,7 +359,16 @@ globalThis.LockIns = (function () {
         return good.length ? good : undefined;
     }
 
-    const readModes = stored => (Array.isArray(stored) && stored.length ? stored : DEFAULT_MODES);
+    // What the default modes were called before they had the names of the events that start them
+    const OLD_NAMES = { usual: 'Usual', everything: 'Everything' };
+    function readModes(stored) {
+        if (!Array.isArray(stored) || !stored.length) return DEFAULT_MODES;
+        return stored.map(m => {
+            const now = DEFAULT_MODES.find(d => d.id === m.id && m.name === OLD_NAMES[d.id]);
+            const isTaken = now && stored.some(o => nameKey(o.name) === nameKey(now.name));
+            return now && !isTaken ? { ...m, name: now.name } : m;
+        });
+    }
 
     /** Whether "www.reddit.com" is part of the site "reddit.com". */
     const covers = (site, host) => host === site || host.endsWith(`.${site}`) || (site === 'x.com' && /(^|\.)twitter\.com$/.test(host));

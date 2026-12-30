@@ -11,7 +11,7 @@
 
     const AT_ONCE = 5;   // frogs
     const IN_LINE = 20;  // things waiting for one
-    const TNT = 1 / 8;
+    const TNT = 1 / 32;
     const TEXT = { name: 'Fun mode', stop: 'Stop' };
 
     let on = null; // { cover, outline, tag }

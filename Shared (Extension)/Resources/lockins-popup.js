@@ -15,10 +15,10 @@ document.addEventListener('DOMContentLoaded', function () {
         otherDevice: 'Lock in your other devices too',
         coming: 'Coming up',
         plan: 'Plan one',
-        nothing: 'Nothing planned. Add an event called “lock in”, or named after a mode, to your calendar.',
+        nothing: 'Nothing planned. Add an event with a mode’s name to your calendar.',
         modes: 'Modes',
         add: 'New',
-        modesHelp: (other, first) => `A calendar event called “${other}” starts that mode, and one called “lock in” starts ${first}. Capitals, spaces and small typos don’t matter.`,
+        modesHelp: 'A calendar event with the same name starts a mode.',
         events: 'Started by events called',
         blocked: 'When a site is blocked',
         blockedChoices: { screen: 'Show that I’m locked in', to: 'Redirect to…' },
@@ -34,7 +34,7 @@ document.addEventListener('DOMContentLoaded', function () {
         dropSite: site => `Remove ${site}`,
         addSite: 'Add a site',
         calendar: 'Google Calendar',
-        connectHelp: 'Events called “lock in”, or named after a mode, then start by themselves. Paste your calendar’s “Secret address in iCal format”:',
+        connectHelp: 'Paste your calendar’s “Secret address in iCal format”:',
         where: 'Where to find it',
         whereSteps: 'On a computer, open Google Calendar’s settings, click your calendar on the left, then scroll down to “Integrate calendar”.',
         openSettings: 'Open the settings',
@@ -86,7 +86,7 @@ document.addEventListener('DOMContentLoaded', function () {
     let editing = null;     // id of the mode being edited, or 'new'
     let saveEdits = null;   // saves what is in the editor so far, if it can be
     let sharing = false;    // the code for the phone is showing
-    let justStarted = null; // { name, end }, to offer it to the calendar
+    let justStarted = null; // { called, start, end }, to offer it to the calendar
     let chosen = { mode: null, minutes: 60 };
 
     /** h('p', { className: 'x' }, 'text', child) */
@@ -142,12 +142,12 @@ document.addEventListener('DOMContentLoaded', function () {
                 button.textContent = TEXT.sure(LockIns.until(end, now));
                 return;
             }
-            const name = modes.find(m => m.id === mode.value).name;
-            justStarted = { name, start: now, end };
+            const called = LockIns.eventsOf(modes.find(m => m.id === mode.value))[0];
+            justStarted = { called, start: now, end };
             await send({ type: 'lockinStart', mode: mode.value, minutes: Number(length.value) });
         }
         const offer = justStarted && justStarted.end > Date.now()
-            && h('p', {}, link(TEXT.otherDevice, () => visit(eventUrl(`Lock in: ${justStarted.name}`, justStarted.start, justStarted.end))));
+            && h('p', {}, link(TEXT.otherDevice, () => visit(eventUrl(justStarted.called, justStarted.start, justStarted.end))));
         return h('section', { className: 'settings-section' }, h('div', { className: 'lockin-start' }, mode, length, button), hint, offer);
     }
 
@@ -182,7 +182,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     h('span', {}, m.name), h('span', { className: 'lockin-quiet' }, summary(m))),
                 editing === m.id && modeEditor(m))),
             editing === 'new' && h('li', {}, modeEditor({ id: 'new', name: '', kind: 'only', sites: [] }))),
-            modes.length > 1 && h('p', { className: 'lockin-quiet' }, TEXT.modesHelp(LockIns.eventsOf(modes[1])[0], modes[0].name)));
+            h('p', { className: 'lockin-quiet' }, TEXT.modesHelp));
     }
 
     function edit(id) {

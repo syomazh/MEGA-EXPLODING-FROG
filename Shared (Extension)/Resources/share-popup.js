@@ -6,9 +6,8 @@
  * base64url:  { settings: { <key in storage.sync>: <value> }, calendar: "<secret address>" }
  *
  * What is pasted is only taken after a look at what it is, key by key. A site
- * in it replaces that site's settings here; other sites stay as they are. So
- * does a site whose settings are locked on this device: pasting is no way
- * around the lock.
+ * in it replaces that site's settings here; other sites stay as they are.
+ * The lock (settings-lock.js) and its password stay out of it.
  */
 globalThis.SettingsShare = (function () {
     const TEXT = {
@@ -22,7 +21,6 @@ globalThis.SettingsShare = (function () {
         nothing: 'There is nothing in it that this device can use.',
         has: list => `This has ${list}.`,
         replaces: 'It replaces what you have here for those. Everything else stays as it is.',
-        locked: sites => `Settings are locked for ${sites} on this device, so that stays as it is.`,
         use: 'Use these settings',
         done: 'Done. This device has those settings now.',
         undo: 'Undo',
@@ -70,7 +68,6 @@ globalThis.SettingsShare = (function () {
         frogAnimations: yesNo,
         manualCssSelectorsEnabled: yesNo,
         waitText: text(1000),
-        waitTime: number(0, 86400),
         lockinModes: v => LockIns.cleanModes(v),
     };
     // What comes after the site's name in a key
@@ -85,9 +82,7 @@ globalThis.SettingsShare = (function () {
         Timers: timers,
         ShowTimeLeft: yesNo,
         WaitText: text(1000),
-        WaitTime: number(0, 86400),
         RememberSettings: yesNo,
-        SettingsLocked: yesNo,
     };
 
     /** { site, clean } for a key that is a setting (`site` only when it is about one), or null. */
@@ -158,21 +153,12 @@ globalThis.SettingsShare = (function () {
         await send(address ? { type: 'lockinConnect', url: address } : { type: 'lockinDisconnect' });
     };
 
-    /** What would change here: { set, remove, sites, locked, calendar }. */
+    /** What would change here: { set, remove, sites, calendar }. */
     function plan({ settings, calendar }, here) {
-        const isLocked = site => here[`${site}SettingsLocked`] === true;
         const siteOf = key => (about(key) || {}).site;
         const sites = [...new Set(Object.keys(settings).map(siteOf).filter(Boolean))];
-        const locked = sites.filter(isLocked);
-        const open = sites.filter(s => !isLocked(s));
-        const anyLock = Object.keys(here).some(k => k.endsWith('SettingsLocked') && here[k] === true);
-        const set = Object.fromEntries(Object.entries(settings).filter(([key]) => {
-            const site = siteOf(key);
-            // The wait before unlocking belongs to the lock.
-            return site ? open.includes(site) : !(anyLock && (key === 'waitTime' || key === 'waitText'));
-        }));
-        const remove = Object.keys(here).filter(key => open.includes(siteOf(key)) && !(key in set));
-        return { set, remove, sites: open, locked, calendar };
+        const remove = Object.keys(here).filter(key => sites.includes(siteOf(key)) && !(key in settings));
+        return { set: settings, remove, sites, calendar };
     }
 
     /** Resolves to a function that puts everything back, or null when it didn't fit. */
@@ -250,21 +236,20 @@ globalThis.SettingsShare = (function () {
             if (field.value !== shared) return;
             if (!got) return below.replaceChildren(h('p', { className: 'lockin-problem' }, TEXT.bad));
             const next = plan(got, here);
-            const locked = next.locked.length > 0 && quiet(TEXT.locked(andSo(few(next.locked.map(nameOf)))));
             const list = [
                 ...few(next.sites.map(nameOf)),
                 next.set.lockinModes && TEXT.modes(next.set.lockinModes.length),
                 Object.keys(next.set).some(k => k !== 'lockinModes' && Object.hasOwn(GENERAL, k)) && TEXT.general,
                 next.calendar && TEXT.calendar,
             ].filter(Boolean);
-            if (!list.length) return below.replaceChildren(...[quiet(TEXT.nothing), locked].filter(Boolean));
+            if (!list.length) return below.replaceChildren(quiet(TEXT.nothing));
             const use = h('button', { type: 'button', className: 'feature-panel-done', onclick: () => {
                 // Must be asked for straight from the click. The settings come over whatever the answer.
                 if (next.calendar) (async () => chrome.permissions.request({ origins: ['https://calendar.google.com/*'] }))().catch(() => false);
                 use.disabled = true;
                 finish(next);
             } }, TEXT.use);
-            below.replaceChildren(...[h('p', {}, TEXT.has(andSo(list))), quiet(TEXT.replaces), locked, use].filter(Boolean));
+            below.replaceChildren(h('p', {}, TEXT.has(andSo(list))), quiet(TEXT.replaces), use);
         }
         async function finish(next) {
             const back = await take(next);

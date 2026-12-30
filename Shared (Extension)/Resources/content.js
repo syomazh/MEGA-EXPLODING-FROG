@@ -1110,8 +1110,8 @@
 
         // While settings are locked a pick can't be undone, so grey Undo out.
         if (currentSiteIdentifier && extensionAlive()) {
-            chrome.storage.sync.get(`${currentSiteIdentifier}SettingsLocked`, function (result) {
-                if (result[`${currentSiteIdentifier}SettingsLocked`] !== true || !naming || naming.undo !== undo) return;
+            chrome.storage.sync.get(SettingsLock.KEY, function (result) {
+                if (!SettingsLock.isOn(result[SettingsLock.KEY]) || !naming || naming.undo !== undo) return;
                 undo.disabled = true;
                 undo.title = 'Settings are locked';
                 undo.style.opacity = '0.45';
@@ -1211,9 +1211,8 @@
     function removePick(selector) {
         if (!currentSiteIdentifier || !pickerStillWorks()) return;
         const storageKey = `${currentSiteIdentifier}CustomHiddenElements`;
-        const lockKey = `${currentSiteIdentifier}SettingsLocked`;
-        chrome.storage.sync.get([storageKey, lockKey], function (result) {
-            if (result[lockKey] === true) return;
+        chrome.storage.sync.get([storageKey, SettingsLock.KEY], function (result) {
+            if (SettingsLock.isOn(result[SettingsLock.KEY])) return;
             const index = sessionHiddenSelectors.findIndex(s => selectorOf(s) === selector);
             if (index > -1) sessionHiddenSelectors.splice(index, 1);
             hiddenThisRound = Math.max(0, hiddenThisRound - 1);

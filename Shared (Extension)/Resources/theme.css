@@ -801,7 +801,14 @@ button[id$="AddElementButton"].active:hover {
     flex: 0 1 auto;
 }
 
-.lockin-panel .shadcn-input {
+/* Start: under the mode and the length, which need the room */
+.lockin-start > select + select + .feature-panel-done {
+    flex: 1 1 100%;
+}
+
+.lockin-panel .shadcn-input,
+.lock-details .shadcn-input,
+.unlock-screen .shadcn-input {
     box-sizing: border-box;
     min-width: 0;
     height: auto;
@@ -849,6 +856,22 @@ button[id$="AddElementButton"].active:hover {
     font: 400 14px/1.5 var(--font-body);
     text-align: left;
     cursor: pointer;
+}
+
+/* Between the last mode and the line about calendar events */
+.lockin-modes:not(.lockin-sites) {
+    border-bottom: 1px solid var(--t-line-faint);
+}
+
+.lockin-modes:not(.lockin-sites) + .lockin-quiet {
+    margin-top: 6px;
+}
+
+/* A mode: what it blocks goes under its name, so that neither is cut short */
+.lockin-modes:not(.lockin-sites) > li > .lockin-mode {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
 }
 
 .lockin-mode:hover > :first-child {
@@ -1130,7 +1153,6 @@ button[id$="AddElementButton"].active:hover {
 .settings-text-input,
 .selector-input,
 .compact-seconds-input,
-#faq-dropdown #waitTime.compact-seconds-input,
 #faq-dropdown .settings-select-trigger,
 .feature-panel .redirect-url-input,
 .edit-dialog-field input,
@@ -1320,14 +1342,6 @@ button[id$="AddElementButton"].active:hover {
     border-radius: 2px;
 }
 
-.popup-toast {
-    border: 1px solid var(--t-line);
-    border-radius: 2px;
-    background-color: var(--t-box);
-    color: var(--t-text);
-    box-shadow: var(--t-shadow);
-}
-
 /* ---------- Dialogs ---------- */
 
 .edit-dialog-card,
@@ -1344,12 +1358,11 @@ button[id$="AddElementButton"].active:hover {
 }
 
 .lock-start-dialog {
-    padding: 16px 20px;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 340px;
+    padding: 16px 18px;
     text-align: left;
-}
-
-.lock-start-icon {
-    display: none;
 }
 
 .lock-start-dialog h3 {
@@ -1373,42 +1386,188 @@ button[id$="AddElementButton"].active:hover {
     margin-top: 8px;
 }
 
-.lock-start-footer {
-    margin-top: 12px;
-    font-size: 13px;
+/* What unlocking takes: one of three */
+.lock-how {
+    margin: 0 0 4px;
+    font-size: 14px;
+    font-weight: 700;
 }
 
-.lock-start-settings-link {
+.lock-ways {
+    display: flex;
+    border: 1px solid var(--t-line);
     border-radius: 2px;
-    color: var(--t-link);
-    text-decoration: none;
 }
 
-.lock-start-settings-link:hover {
-    text-decoration: underline;
+.lock-ways button {
+    flex: 1 1 auto;
+    min-height: 34px;
+    padding: 4px 6px;
+    border: 0;
+    border-radius: 0;
+    background: var(--t-box);
+    color: var(--t-text);
+    font: 400 14px/1.5 var(--font-body);
+    cursor: pointer;
 }
 
-/* ---------- Waiting to unlock ---------- */
+.lock-ways button + button {
+    border-left: 1px solid var(--t-line-soft);
+}
 
-#delay-message {
-    margin: 12px 0 0;
+.lock-ways button:hover {
+    background: var(--t-box-hover);
+}
+
+.lock-ways button[aria-pressed="true"] {
+    background: var(--t-blue);
+    color: var(--t-on-blue);
+    font-weight: 700;
+}
+
+.lock-ways button:focus-visible {
+    outline: 2px solid var(--t-blue);
+    outline-offset: 1px;
+}
+
+/* As tall as the tallest of the three, so that the buttons stay where they are */
+.lock-details {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 116px;
+    padding: 12px 0;
+    box-sizing: border-box;
+    font-size: 14px;
+}
+
+.lock-details p,
+.unlock-screen p {
+    margin: 0;
+}
+
+.lock-wait {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.lock-details .shadcn-input:not(.compact-seconds-input),
+.unlock-screen .shadcn-input {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+/* Room for the dialog on a site with few settings */
+body.lock-dialog-open {
+    min-height: 440px;
+}
+
+.lock-again {
+    margin: 4px 0 0;
+    font-size: 14px;
+    text-align: left;
+    color: var(--t-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Unlocking: a screen instead of the popup ---------- */
+
+body.is-unlocking > :not(.unlock-screen) {
+    display: none !important;
+}
+
+.unlock-screen {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+    max-width: 400px;
+    margin: 0 auto;
+    padding: 10px 1rem 1rem;
+    box-sizing: border-box;
+    font-size: 14px;
+    text-align: left;
+}
+
+.unlock-title {
+    margin: 0;
     padding-bottom: 4px;
     border-bottom: 1px solid var(--t-line);
     font-family: var(--font-heading);
     font-size: 1.6rem;
-    font-style: normal;
+    font-weight: 400;
     line-height: 1.3;
-    text-align: left;
     overflow-wrap: anywhere;
     color: var(--t-heading);
 }
 
 #delay-picture {
-    margin: 40px 0;
+    margin: 30px 0;
 }
 
 .delay-time-wrapper {
+    text-align: center;
     font-variant-numeric: tabular-nums;
+}
+
+.puzzle {
+    position: relative;
+    aspect-ratio: 1;
+    overflow: hidden;
+    background: var(--t-box-hover);
+    touch-action: none;
+    user-select: none;
+}
+
+.puzzle-piece {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: calc(100% / 3);
+    height: calc(100% / 3);
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background-size: 300% 300%;
+    box-shadow: inset 0 0 0 1px var(--t-page);
+    cursor: grab;
+    transition: transform 0.13s ease-out;
+}
+
+.puzzle-piece.is-dragged {
+    cursor: grabbing;
+    transition: none;
+}
+
+.puzzle-piece:focus-visible {
+    z-index: 1;
+    outline: 3px solid var(--t-blue);
+    outline-offset: -3px;
+}
+
+.puzzle-whole {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    background-size: 100% 100%;
+}
+
+.puzzle-under {
+    display: flex;
+    align-items: center;
+    min-height: 28px;
+}
+
+.puzzle-peek {
+    touch-action: none;
+    user-select: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .puzzle-piece {
+        transition: none;
+    }
 }
 
 /* ---------- Welcome screen ---------- */
@@ -1446,18 +1605,8 @@ button[id$="AddElementButton"].active:hover {
 }
 
 .eula-privacy-lead,
-.eula-details,
-.eula-card .eula-checkbox-row.eula-custom-checkbox {
+.eula-details {
     font-size: 1rem;
-}
-
-.eula-card .eula-checkbox-row.eula-custom-checkbox {
-    --eula-checkbox-size: 24px;
-    --eula-checkbox-radius: 2px;
-}
-
-.eula-card .eula-checkbox-row.eula-custom-checkbox input[type="checkbox"] + .eula-checkbox-label::after {
-    background-color: var(--t-on-blue);
 }
 
 .eula-link,
@@ -1536,8 +1685,16 @@ button[id$="AddElementButton"].active:hover {
         font-size: 16px;
     }
 
-    .share-paste > textarea {
+    .share-paste > textarea,
+    .lock-details .shadcn-input,
+    .unlock-screen .shadcn-input {
         font-size: 16px;
+    }
+
+    .lock-ways button,
+    .puzzle-under,
+    .puzzle-peek {
+        min-height: 44px;
     }
 
     .lockin-quiet,
