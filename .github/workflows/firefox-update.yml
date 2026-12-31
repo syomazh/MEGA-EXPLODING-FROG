@@ -1,0 +1,59 @@
+# Sends each new version to addons.mozilla.org, which passes it on to everyone
+# who has the extension. Runs when a new version number in manifest.json reaches
+# main, or by hand under Actions. A version that Mozilla already has is skipped.
+#
+# Needs two secrets, from https://addons.mozilla.org/developers/addon/api/key/:
+# FIREFOX_JWT_ISSUER and FIREFOX_JWT_SECRET. Without them it does nothing.
+# The first version has to be uploaded by hand.
+
+name: Send to Firefox Add-ons
+
+on:
+  push:
+    branches: [main]
+    paths: ["Shared (Extension)/Resources/manifest.json"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firefox-update
+  cancel-in-progress: false
+
+jobs:
+  send:
+    # Not in copies of this repository
+    if: github.repository_owner == 'syomazh'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      FIREFOX_EXTENSION_ID: mega-exploding-frog@syomazh.github.io
+      FIREFOX_JWT_ISSUER: ${{ secrets.FIREFOX_JWT_ISSUER }}
+      FIREFOX_JWT_SECRET: ${{ secrets.FIREFOX_JWT_SECRET }}
+    steps:
+      - name: Look for the keys
+        id: keys
+        run: |
+          if [[ -n "$FIREFOX_JWT_ISSUER" && -n "$FIREFOX_JWT_SECRET" ]]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Nothing was sent: FIREFOX_JWT_ISSUER and FIREFOX_JWT_SECRET are not set yet."
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.keys.outputs.ready == 'true'
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.keys.outputs.ready == 'true'
+        with:
+          node-version: 20
+
+      - name: Build and send
+        if: steps.keys.outputs.ready == 'true'
+        run: |
+          set -euo pipefail
+          VERSION="$(node -p "require('./Shared (Extension)/Resources/manifest.json').version")"
+          python3 scripts/build-firefox-zip.py
+          FIREFOX_EXPECTED_VERSION="$VERSION" node scripts/submit-firefox-amo.js "for-distribution/mega-exploding-frog-${VERSION}.zip"
+          echo "Version ${VERSION} is with Mozilla." >> "$GITHUB_STEP_SUMMARY"

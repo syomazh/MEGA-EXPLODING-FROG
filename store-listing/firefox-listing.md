@@ -1,11 +1,24 @@
 # Listing on addons.mozilla.org
 
-Copy each part into the matching field. The other files in this folder come from the original extension and are not ours to use.
+Copy each part into the matching field. The other files in this folder, apart from `firefox-upload`, come from the original extension and are not ours to use.
 
 - **File:** `for-distribution/mega-exploding-frog-<version>.zip`, made by `python scripts/build-firefox-zip.py`
 - **Works on:** Firefox and Firefox for Android
 - **Does it need source code?** No. Nothing is minified or generated.
-- **Screenshots:** `store-listing/firefox-1-popup.png`, `store-listing/firefox-2-blocked.png`
+- **Icon:** `store-listing/firefox-upload/icon.png`
+- **Screenshots:** the five numbered pictures in `store-listing/firefox-upload`, in that order, with the captions below
+
+## Updates
+
+Only the first version is uploaded by hand. After that, raise `version` in `manifest.json` and push to `main`: `.github/workflows/firefox-update.yml` sends it to Mozilla. It needs the secrets `FIREFOX_JWT_ISSUER` and `FIREFOX_JWT_SECRET`, from https://addons.mozilla.org/developers/addon/api/key/. The texts and pictures here are not sent; change those on the add-on's own page.
+
+## Captions for the screenshots
+
+1. Hide parts of a site, set time limits, and plan lock-ins
+2. When time runs out, a frog brings a bomb
+3. And the reels are gone
+4. What a blocked site looks like during a lock-in
+5. Unlock your settings with a puzzle, a password or a wait
 
 ## Name
 
@@ -40,7 +53,7 @@ Your settings stay in your browser. There are no accounts, ads or tracking. The 
 
 It works on websites in Firefox, not on phone apps.
 
-Free and open source (GPL-3.0-only). Based on Digital Habits: Focus by the Centre for Digital Habits, which does not make or endorse this version.
+Free and open source (GPL-3.0-only). Based on Digital Habits: Focus by the Centre for Digital Habits, which does not make or endorse this version. Frog photos in the screenshots: Charles J. Sharp, H. Zell, Max, Danielnasika1, LiquidGhoul, Cobaltxstrike, Shyamli kashyap, Charlie Jackson and Harmen Piekema, from Wikimedia Commons (licences are in the source).
 
 ## Categories
 
